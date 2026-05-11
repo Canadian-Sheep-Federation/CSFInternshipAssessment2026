@@ -41,6 +41,11 @@
   </main>
   <script src="app.js"></script>
   <script>
+    function esc(str) {
+      if (str == null) return '';
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
     let currentPage = 0;
     const LIMIT = 5;
 
@@ -56,16 +61,16 @@
 
       tbody.innerHTML = animals.map(a => {
         const event = a.latest_health_event
-          ? `${a.latest_health_event.event_type} (${a.latest_health_event.date})`
+          ? `${esc(a.latest_health_event.event_type)} (${esc(a.latest_health_event.date)})`
           : '—';
         return `
           <tr>
-            <td>${a.tag_number}</td>
-            <td>${a.name}</td>
-            <td>${a.breed ?? '—'}</td>
+            <td>${esc(a.tag_number)}</td>
+            <td>${esc(a.name)}</td>
+            <td>${a.breed ? esc(a.breed) : '—'}</td>
             <td>${a.paddock_id ?? '—'}</td>
             <td>${event}</td>
-            <td><a href="animal-detail.html?id=${a.id}">View</a></td>
+            <td><a href="animal-detail.html?id=${esc(a.id)}">View</a></td>
           </tr>
         `;
       }).join('');
