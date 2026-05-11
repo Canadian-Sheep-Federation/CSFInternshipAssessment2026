@@ -108,3 +108,66 @@ test('POST /api/animals/:id/health-events creates an event', async () => {
   assert.equal(body.event_type, 'checkup');
   assert.equal(body.animal_id, id);
 });
+
+// --- Weight tracking tests ---
+
+test('POST /api/animals/:id/weights creates a weight record (201)', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/weights`, {
+    weight_kg: 45.2,
+    date: '2024-11-15',
+    notes: 'Post-shearing weigh-in',
+  });
+  assert.equal(status, 201);
+  assert.equal(body.animal_id, id);
+  assert.equal(body.weight_kg, 45.2);
+  assert.equal(body.date, '2024-11-15');
+  assert.equal(body.notes, 'Post-shearing weigh-in');
+});
+
+test('GET /api/animals/:id/weights returns weights ordered by date descending', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+
+  await post(`/animals/${id}/weights`, { weight_kg: 40.0, date: '2024-01-01' });
+  await post(`/animals/${id}/weights`, { weight_kg: 50.0, date: '2024-06-01' });
+
+  const { status, body } = await get(`/animals/${id}/weights`);
+  assert.equal(status, 200);
+  assert.ok(Array.isArray(body));
+  assert.ok(body.length >= 2);
+  // Most recent date should be first
+  assert.ok(body[0].date >= body[1].date);
+});
+
+test('POST /api/animals/:id/weights returns 422 when weight_kg is missing', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status } = await post(`/animals/${id}/weights`, { date: '2024-11-15' });
+  assert.equal(status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 422 when weight_kg is zero', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status } = await post(`/animals/${id}/weights`, { weight_kg: 0, date: '2024-11-15' });
+  assert.equal(status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 422 when weight_kg is negative', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status } = await post(`/animals/${id}/weights`, { weight_kg: -5, date: '2024-11-15' });
+  assert.equal(status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 404 for unknown animal', async () => {
+  const { status } = await post('/animals/999999/weights', { weight_kg: 45.2, date: '2024-11-15' });
+  assert.equal(status, 404);
+});
+
+test('GET /api/animals/:id/weights returns 404 for unknown animal', async () => {
+  const { status } = await get('/animals/999999/weights');
+  assert.equal(status, 404);
+});

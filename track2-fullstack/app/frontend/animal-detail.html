@@ -43,6 +43,26 @@
         <button type="submit">Log Event</button>
       </form>
     </section>
+
+    <section id="weight-section" style="display:none">
+      <h3>Weight History</h3>
+      <p id="latest-weight" class="latest-weight"></p>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Weight (kg)</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+
+      <h4>Log Weight Measurement</h4>
+      <form id="weight-form">
+        <label>Weight (kg) <input type="number" name="weight_kg" step="0.1" min="0.1" required placeholder="e.g. 45.2"></label>
+        <label>Date <input type="date" name="date" required></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Log Weight</button>
+      </form>
+      <p id="weight-error" style="color:red;display:none"></p>
+    </section>
   </main>
   <script src="app.js"></script>
   <script>
@@ -70,7 +90,9 @@
       `;
 
       document.getElementById('health-section').style.display = 'block';
+      document.getElementById('weight-section').style.display = 'block';
       await loadEvents();
+      await loadWeights();
     }
 
     async function loadEvents() {
@@ -94,6 +116,42 @@
       await api.post(`/animals/${animalId}/health-events`, data);
       e.target.reset();
       await loadEvents();
+    });
+
+    async function loadWeights() {
+      const weights = await api.get(`/animals/${animalId}/weights`);
+      const tbody = document.getElementById('weights-body');
+      const latest = document.getElementById('latest-weight');
+
+      if (weights.length) {
+        latest.textContent = `Latest: ${weights[0].weight_kg} kg on ${weights[0].date}`;
+        tbody.innerHTML = weights.map(w => `
+          <tr>
+            <td>${esc(w.date)}</td>
+            <td>${esc(w.weight_kg)}</td>
+            <td>${w.notes ? esc(w.notes) : '—'}</td>
+          </tr>
+        `).join('');
+      } else {
+        latest.textContent = '';
+        tbody.innerHTML = '<tr><td colspan="3" class="empty">No weight records.</td></tr>';
+      }
+    }
+
+    document.getElementById('weight-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('weight-error');
+      errEl.style.display = 'none';
+      const data = Object.fromEntries(new FormData(e.target));
+      data.weight_kg = parseFloat(data.weight_kg);
+      try {
+        await api.post(`/animals/${animalId}/weights`, data);
+        e.target.reset();
+        await loadWeights();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      }
     });
 
     load();
