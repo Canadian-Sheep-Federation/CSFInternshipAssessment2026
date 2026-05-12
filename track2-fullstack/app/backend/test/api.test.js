@@ -69,6 +69,24 @@ async function post(path, body) {
   return { status: res.status, body: await res.json() };
 }
 
+async function put(path, body) {
+  const res = await fetch(baseUrl + path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+async function deleteREST(path, body) {
+  const res = await fetch(baseUrl + path, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
 test('GET /api/paddocks returns an array', async () => {
   const { status, body } = await get('/paddocks');
   assert.equal(status, 200);
@@ -107,6 +125,17 @@ test('GET /api/animals returns animals with latest_health_event field', async ()
   assert.ok('latest_health_event' in body[0]);
 });
 
+test('POST /animals creates an animal', async () => {
+  const { status, body } = await post('/animals', {
+    name: "Shania",
+    tag_number: "TAG-007",
+    breed: "Marimo",
+    date_of_birth: '2022-09-07',
+    paddock_id: 1,
+  });
+  assert.equal(status, 200);
+});
+
 test('GET /api/animals/:id returns a single animal', async () => {
   const { body: animals } = await get('/animals?page=0&limit=1');
   const id = animals[0].id;
@@ -118,6 +147,38 @@ test('GET /api/animals/:id returns a single animal', async () => {
 test('GET /api/animals/:id returns 404 for unknown id', async () => {
   const { status } = await get('/animals/999999');
   assert.equal(status, 404);
+});
+
+test('PUT /api/animals/:id updates an animal', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1')
+  const id = animals[0].id;
+  const { status, body } = await put(`/animals/${id}`, {
+    name: "Twain",
+    tag_number: "TAG-001",
+    breed: "Marimo",
+    date_of_birth: '2022-09-07',
+    paddock_id: 1,
+  });
+  assert.equal(status, 200);
+  assert.equal(body.id, id);
+});
+
+test('PUT /api/animals/:id does not update an animal for an invalid id', async () => {
+  const { status, body } = await put(`/animals/99999`, {
+    name: "Twain",
+    tag_number: "TAG-001",
+    breed: "Marimo",
+    date_of_birth: '2022-09-07',
+    paddock_id: 1,
+  });
+  assert.equal(status, 404);
+});
+
+test('DELETE /api/animals/{id} deletes an animal', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await deleteREST(`/animals/${id}`);
+  assert.equal(status, 200);
 });
 
 test('POST /api/animals/:id/health-events creates an event', async () => {
