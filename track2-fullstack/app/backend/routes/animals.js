@@ -141,8 +141,8 @@ router.get('/:id/weights', (req, res) => {
 
 router.post('/:id/weights', (req, res) => {
   const { weight_kg, date, notes } = req.body;
-  if (!weight_kg || !date) {
-    return res.status(404).json({ error: 'weight_kg and date are required' });
+  if (!weight_kg || weight_kg <=0) {
+    return res.status(422).json({ error: 'weight_kg is required and must be positive' });
   }
   const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
   if (!animal) return res.status(404).json({ error: 'Animal not found' });

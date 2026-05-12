@@ -37,7 +37,7 @@ function initDb() {
     CREATE TABLE IF NOT EXISTS weights (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       animal_id  INTEGER NOT NULL REFERENCES animals(id) ON DELETE CASCADE,
-      weight_kg  TEXT    NOT NULL,
+      weight_kg  REAL    NOT NULL,
       date       TEXT,
       notes      TEXT
     );
