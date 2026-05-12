@@ -155,7 +155,7 @@ test('PUT /api/animals/:id updates an animal', async () => {
   const { status, body } = await put(`/animals/${id}`, {
     name: "Twain",
     tag_number: "TAG-001",
-    breed: "Marimo",
+    breed: "Merino",
     date_of_birth: '2022-09-07',
     paddock_id: 1,
   });
@@ -167,7 +167,7 @@ test('PUT /api/animals/:id does not update an animal for an invalid id', async (
   const { status, body } = await put(`/animals/99999`, {
     name: "Twain",
     tag_number: "TAG-001",
-    breed: "Marimo",
+    breed: "Merino",
     date_of_birth: '2022-09-07',
     paddock_id: 1,
   });
@@ -192,4 +192,23 @@ test('POST /api/animals/:id/health-events creates an event', async () => {
   assert.equal(status, 201);
   assert.equal(body.event_type, 'checkup');
   assert.equal(body.animal_id, id);
+});
+
+test('POST /api/animals/:id/weights creates a weight record', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/weights`, {
+    weight_kg: 45.2,
+    date: "2024-11-15",
+    notes: "Post-shearing weigh-in",
+  });
+  assert.equal(status, 201);
+});
+
+test('GET /api/animals/:id/weights returns an array', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await get(`/animals/${id}/weights`);
+  assert.equal(status, 200);
+  assert.ok(Array.isArray(body));
 });

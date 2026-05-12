@@ -130,4 +130,25 @@ router.post('/:id/health-events', (req, res) => {
   res.status(201).json(event);
 });
 
+router.get('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const weights = db.prepare('SELECT * FROM weights WHERE animal_id = ? ORDER BY date DESC').all(req.params.id);
+  if(!weights) return res.status(404).json({ error: "No weight records found"})
+   res.json(weights);
+})
+
+router.post('/:id/weights', (req, res) => {
+  const { weight_kg, date, notes } = req.body;
+  if (!weight_kg || !date) {
+    return res.status(404).json({ error: 'weight_kg and date are required' });
+  }
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const weight = db.prepare('INSERT INTO weights (weight_kg, date, notes, animal_id) VALUES (?, ?, ?, ?)').run(weight_kg, date, notes, req.params.id);
+  res.status(201).json(weight);
+})
+
 module.exports = router;
