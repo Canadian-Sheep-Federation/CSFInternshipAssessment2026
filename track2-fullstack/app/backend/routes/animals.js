@@ -31,6 +31,10 @@ router.post('/', (req, res) => {
   }
 
   if (paddock_id) {
+    const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(paddock_id)
+    if (!paddock) {
+      return res.status(404).json({ error: 'Paddock not found' });
+    }
     db.prepare(
       'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
     ).run(paddock_id);
