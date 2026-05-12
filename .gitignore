@@ -1,2 +1,20 @@
 _ignore/
 node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Track 1 artifacts
+track1-cv-dogs/data/raw/
+track1-cv-dogs/data/processed/
+track1-cv-dogs/results/embeddings/
+track1-cv-dogs/results/cache/
+
+# OS
+.DS_Store
+Thumbs.db
