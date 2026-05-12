@@ -34,9 +34,13 @@ python scripts/embed_dataset.py
 # 3. Score retrieval + open-set metrics, write results/metrics.json,
 #    and render four figures into results/figures/.
 python scripts/evaluate.py
+
+# 4. Leave-one-shot-out cross-validation (4 folds).  Reuses the cached
+#    embeddings; takes a few seconds.
+python scripts/cross_validate.py
 ```
 
-End-to-end runtime on the default 260-image split: ~10 s on CPU (Apple M-series), under 3 s on MPS.
+End-to-end runtime on the default 260-image split: ~10 s on CPU (Apple M-series), under 3 s on MPS. CV runs in ~3 s on top of that (no re-embedding).
 
 ### Smoke test without downloading anything
 
@@ -49,18 +53,23 @@ python scripts/evaluate.py --embeddings results/sample-embeddings --data data/sa
 
 ## Results
 
-Default split: 50 known dogs (1 reference + 3 queries each) and 20 held-out unknown dogs (3 queries each, no gallery entry) — DogFaceNet, DINOv2 ViT-S/14, frozen, 224×224.
+Default split: 50 known dogs and 20 held-out unknown dogs from DogFaceNet, 4 shots each, DINOv2 ViT-S/14 frozen at 224×224.
 
-| Metric | Value |
-|---|---|
-| Closed-set Rank-1 | **91.3%** (137/150) |
-| Closed-set Rank-5 | **99.3%** (149/150) |
-| Closed-set mAP | **0.948** |
-| Open-set ROC AUC | **0.912** |
-| Open-set PR AUC | **0.964** |
-| F1-optimal threshold | **0.617** (F1 = 0.898) |
+Headline numbers are **mean ± std over 4 leave-one-shot-out folds** — every shot of every known dog gets a turn as the gallery reference. This isolates true model performance from the reference-pick lottery a single-fold report bakes in.
 
-Full numbers in [`results/metrics.json`](./results/metrics.json); failure analysis and the per-failure-mode mitigation discussion in [`REPORT.md`](./REPORT.md).
+| Metric | LOOCV mean ± std | min – max |
+|---|---|---|
+| Closed-set Rank-1 | **95.2% ± 2.2%** | 91.3% – 96.7% |
+| Closed-set Rank-5 | **99.8% ± 0.3%** | 99.3% – 100.0% |
+| Closed-set mAP | **0.972 ± 0.014** | 0.948 – 0.982 |
+| Open-set ROC AUC | **0.915 ± 0.011** | 0.902 – 0.932 |
+| Open-set PR AUC | **0.967 ± 0.005** | 0.960 – 0.974 |
+| F1-optimal threshold | **0.618 ± 0.006** | 0.613 – 0.628 |
+| F1 at that threshold | **0.898 ± 0.008** | 0.891 – 0.910 |
+
+The F1-optimal threshold is remarkably stable across folds — strong evidence that ≈0.62 is a real operating point, not a coincidence of one reference pick.
+
+Full per-fold values in [`results/cv_metrics.json`](./results/cv_metrics.json). [`results/metrics.json`](./results/metrics.json) is the single-fold view used by the figures below.
 
 ### Figures
 
@@ -105,11 +114,13 @@ track1-cv-dogs/
 │       ├── pipeline.py   # ReID class: enroll + query
 │       ├── data.py       # dataset layout helpers
 │       ├── metrics.py    # rank-k, mAP, ROC/PR
+│       ├── cv.py         # leave-one-shot-out CV utilities
 │       └── viz.py        # success/failure montages
 ├── scripts/              # CLI entry points
 │   ├── prepare_dataset.py
 │   ├── embed_dataset.py
-│   └── evaluate.py
+│   ├── evaluate.py       # single-fold eval + figures
+│   └── cross_validate.py # leave-one-shot-out CV
 ├── data/
 │   ├── sample/           # tiny committed sample for smoke tests
 │   ├── raw/              # downloaded parquet cache (gitignored)

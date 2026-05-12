@@ -11,18 +11,23 @@ Key decisions:
 - **224×224 with positional-embedding interpolation.** DINOv2 was pretrained at 518; 224 cuts compute ~5× on CPU/MPS with only a marginal accuracy hit, and `timm`'s `img_size=` does the interpolation correctly.
 - **Centroid gallery.** Mean of unit vectors then renormalised. Standard ReID practice; weights every shot equally on the unit sphere.
 
-## Results (DogFaceNet, 50 known dogs × 1 ref, 150 queries; 60 open-set queries from 20 held-out dogs)
+## Results (DogFaceNet, 50 known dogs × 4 shots, 60 open-set queries from 20 held-out dogs)
 
-| Metric | Value |
+All headline numbers are **mean ± std over 4 leave-one-shot-out folds** — every shot of every known dog plays the gallery reference exactly once. This isolates model performance from the variance that a single arbitrary reference pick bakes in.
+
+| Metric | LOOCV mean ± std |
 |---|---|
-| Closed-set Rank-1 | 91.3% |
-| Closed-set Rank-5 | 99.3% |
-| Closed-set mAP | 0.948 |
-| Open-set ROC AUC | 0.912 |
-| Open-set PR AUC | 0.964 |
-| F1-optimal threshold | 0.617 (F1 = 0.898) |
+| Closed-set Rank-1 | **95.2% ± 2.2%** |
+| Closed-set Rank-5 | **99.8% ± 0.3%** |
+| Closed-set mAP | **0.972 ± 0.014** |
+| Open-set ROC AUC | **0.915 ± 0.011** |
+| Open-set PR AUC | **0.967 ± 0.005** |
+| F1-optimal threshold | **0.618 ± 0.006** (F1 = 0.898 ± 0.008) |
 
-At the F1-optimal threshold the system accepts 94% of known queries (141/150) but still admits 38% of impostors (23/60) — open-set is the harder sub-problem.
+Two notes:
+
+- The CV exercise raised the headline Rank-1 from 91.3% (the original arbitrary fold) to 95.2%. The original number was the worst of the four folds — visible only because we ran CV. This is exactly what reference-pick variance looks like, and exactly why a single-fold report on a 1-shot gallery is unsafe to ship as the headline.
+- The F1-optimal threshold is essentially constant across folds (0.613–0.628). The open-set operating point is a property of the data, not of which reference shot we happened to pick. Even at that threshold, the system still admits ~38% of impostors — the open-set decision is the genuinely harder sub-problem, and per-fold variance there is small (PR AUC std 0.005). The failure modes below explain why.
 
 ## Failure modes
 
