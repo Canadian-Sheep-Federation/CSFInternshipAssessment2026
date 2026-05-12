@@ -75,14 +75,21 @@ test('GET /api/paddocks returns an array', async () => {
   assert.ok(Array.isArray(body));
 });
 
-test('GET /api/paddocks/:id', async () => {
+test('GET /api/paddocks/:id returns a single paddock', async () => {
   const id = 2;
   const { status, body } = await get(`/paddocks/${id}`);
   assert.equal(status, 200);
   assert.equal(body.id, id);
 });
 
-test('POST /api/paddocks ', async () => {
+test('GET /api/paddocks/:id for an invalid ID returns 404', async () => {
+  const id = 9999999;
+  const { status, body } = await get(`/paddocks/${id}`);
+  assert.equal(status, 404);
+  
+});
+
+test('POST /api/paddocks creates a paddock', async () => {
   const name = "Hospital Pen";
   const capacity = 50;
   const { status, body } = await post('/paddocks', {
