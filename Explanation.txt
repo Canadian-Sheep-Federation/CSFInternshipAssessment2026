@@ -1,0 +1,21 @@
+I completed the Computer Vision track, building a prototype for a dog recognition pipeline. 
+In previous projects, I built and used RAG agents and during these processes I embedded documents
+as vectors, allowing the agent to find the right material to answer questions. I used a similar
+approach, to build my pipeline, using Dinov8, an image embedding model found on huggingface. 
+Something I noticed while going through the images, were that they have background irrelevant to the 
+dogs appearance, so I used YOLO, an object detection model,to detect the dog and to blur the background, 
+such that it has little to no effect on the embedding. Following the background removal, I created the 
+vector embedding and stored it in a Chromadb vector store, with the image id(dog breed + num) and the 
+metadata(img url and breed). In order to determine if a dog query image was in the dataset, I used the 
+same strategy, slightly modifying the code to process 1 dog image and to return the embedding. Using 
+this new embedding I ran a KNN search to return 5 of it's closest neighbours and I printed out the 
+results in a percent match manner.
+
+Test Instructions:
+1. download a dog dataset
+2. paste the folder directory into IMAGES_DIR(line 9)
+3. run embed_and_store.py(may take a while depending on GPU)
+4. choose a query image
+5. Paste query image url into crop_and_embed in pipeline.py(line 50)
+6. run pipeline.py
+7. View top 5 results
