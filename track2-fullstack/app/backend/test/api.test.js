@@ -75,6 +75,23 @@ test('GET /api/paddocks returns an array', async () => {
   assert.ok(Array.isArray(body));
 });
 
+test('GET /api/paddocks/:id', async () => {
+  const id = 2;
+  const { status, body } = await get(`/paddocks/${id}`);
+  assert.equal(status, 200);
+  assert.equal(body.id, id);
+});
+
+test('POST /api/paddocks ', async () => {
+  const name = "Hospital Pen";
+  const capacity = 50;
+  const { status, body } = await post('/paddocks', {
+    name: name,
+    capacity: capacity,
+  });
+  assert.equal(status, 201);
+});
+
 test('GET /api/animals returns animals with latest_health_event field', async () => {
   const { status, body } = await get('/animals?page=0&limit=5');
   assert.equal(status, 200);
