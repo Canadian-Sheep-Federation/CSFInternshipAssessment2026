@@ -212,3 +212,33 @@ test('GET /api/animals/:id/weights returns an array', async () => {
   assert.equal(status, 200);
   assert.ok(Array.isArray(body));
 });
+
+test('POST /api/animals/:id/weights returns 422 for a negative weight', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/weights`, {
+    weight_kg: -45.2,
+    date: "2024-11-16",
+    notes: "Post-shearing weigh-in",
+  });
+  assert.equal(status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 422 for a missing weight', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/weights`, {
+    date: "2024-11-16",
+    notes: "Post-shearing weigh-in",
+  });
+  assert.equal(status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 404 if the animal does not exist', async () => {
+  const { status, body } = await post(`/animals/99999/weights`, {
+    weight_kg: 45.2,
+    date: "2024-11-16",
+    notes: "Post-shearing weigh-in",
+  });
+  assert.equal(status, 404);
+});

@@ -39,7 +39,7 @@ function initDb() {
       animal_id  INTEGER NOT NULL REFERENCES animals(id) ON DELETE CASCADE,
       weight_kg  REAL    NOT NULL,
       date       TEXT,
-      notes      TEXT
+      notes      TEXT 
     );
   `);
 }
