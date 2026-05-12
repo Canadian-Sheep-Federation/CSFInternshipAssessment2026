@@ -62,3 +62,5 @@ app/
 | DELETE | /api/animals/:id | Delete an animal |
 | GET | /api/animals/:id/health-events | List health events |
 | POST | /api/animals/:id/health-events | Log a health event |
+| GET | /api/animals/:id/weights | List weight records (ordered by date DESC) |
+| POST | /api/animals/:id/weights | Log a weight measurement |
