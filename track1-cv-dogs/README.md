@@ -23,18 +23,25 @@ PyTorch will automatically use Apple's `mps` GPU backend on M-series Macs and CU
 
 ## Usage
 
-*(Filled in as the scripts land.)*
-
 ```bash
-# 1. Prepare a small evaluation dataset
+# 1. Download DogFaceNet and lay it out as gallery / query / unknown splits.
+#    Caches the parquet under data/raw/ (gitignored).
 python scripts/prepare_dataset.py
 
-# 2. Compute embeddings for the gallery + queries
+# 2. Compute embeddings for every image in the split.   (next commit)
 python scripts/embed_dataset.py
 
-# 3. Run evaluation and produce metrics + plots
+# 3. Score retrieval + open-set metrics and produce figures.  (next commit)
 python scripts/evaluate.py
 ```
+
+A tiny pre-committed subset lives in `data/sample/` (3 known dogs + 2 unknown dogs, 11 images, ~160 KB). It lets you smoke-test the pipeline with `--data data/sample` without downloading anything.
+
+## Dataset
+
+Source: [`dimidagd/DogFaceNet_224resize`](https://huggingface.co/datasets/dimidagd/DogFaceNet_224resize) on Hugging Face — a 224×224 face-cropped mirror of DogFaceNet, 8,363 images across 1,390 individual dogs. The original DogFaceNet repo distributes via Google Drive; the HF mirror is a clean HTTP download.
+
+`prepare_dataset.py` defaults to enrolling **50 known dogs** (1 reference + up to 3 queries each) plus **20 held-out "unknown" dogs** whose photos only appear as queries — used to evaluate open-set behaviour. Override with `--known`, `--unknown`, `--max-queries`, `--seed`.
 
 ## Project layout
 
@@ -51,7 +58,7 @@ track1-cv-dogs/
 │       ├── __init__.py
 │       ├── embed.py      # backbone wrapper
 │       ├── pipeline.py   # ReID class: enroll + query
-│       ├── data.py       # dataset loading helpers
+│       ├── data.py       # dataset layout helpers
 │       ├── metrics.py    # rank-k, mAP, ROC/PR
 │       └── viz.py        # success/failure montages
 ├── scripts/              # CLI entry points
@@ -59,7 +66,9 @@ track1-cv-dogs/
 │   ├── embed_dataset.py
 │   └── evaluate.py
 ├── data/
-│   └── sample/           # tiny committed sample for sanity checks
+│   ├── sample/           # tiny committed sample for smoke tests
+│   ├── raw/              # downloaded parquet cache (gitignored)
+│   └── processed/        # gallery / query / unknown splits (gitignored)
 └── results/
     ├── metrics.json
     └── figures/
