@@ -33,6 +33,20 @@ function initDb() {
       date       TEXT    NOT NULL,
       vet_name   TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS weights (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      animal_id  INTEGER NOT NULL REFERENCES animals(id) ON DELETE CASCADE,
+      weight_kg  REAL    NOT NULL CHECK(weight_kg > 0),
+      date       TEXT    NOT NULL,
+      notes      TEXT,
+      created_at TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+  
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_weights_animal_id ON weights(animal_id);
+    CREATE INDEX IF NOT EXISTS idx_weights_date ON weights(date);
   `);
 }
 
