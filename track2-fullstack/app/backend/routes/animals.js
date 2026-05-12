@@ -5,10 +5,13 @@ const { db } = require('../db');
 router.get('/', (req, res) => {
   const page = parseInt(req.query.page) || 0;
   const limit = parseInt(req.query.limit) || 10;
-
-  const animals = db.prepare(
-    'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
+  const offset = page * limit;
+  const animals = db.prepare(`
+  SELECT animals.*, paddocks.name AS paddock_name
+  FROM animals
+  LEFT JOIN paddocks ON animals.paddock_id = paddocks.id
+  LIMIT ? OFFSET ?
+`).all(limit, offset);
 
   const result = animals.map(animal => {
     const latestEvent = db.prepare(`
@@ -45,13 +48,23 @@ router.post('/', (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  const animal = db.prepare(`
+    SELECT animals.*, paddocks.name AS paddock_name
+    FROM animals
+    LEFT JOIN paddocks ON animals.paddock_id = paddocks.id
+    WHERE animals.id = ?
+  `).get(req.params.id);
   if (!animal) return res.status(404).json({ error: 'Animal not found' });
   res.json(animal);
 });
 
 router.put('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  const animal = db.prepare(`
+    SELECT animals.*, paddocks.name AS paddock_name
+    FROM animals
+    LEFT JOIN paddocks ON animals.paddock_id = paddocks.id
+    WHERE animals.id = ?
+  `).get(req.params.id);
   if (!animal) return res.status(404).json({ error: 'Animal not found' });
 
   const updates = {
@@ -122,3 +135,34 @@ router.post('/:id/health-events', (req, res) => {
 });
 
 module.exports = router;
+// Weight records
+router.get('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const weights = db.prepare(
+    'SELECT * FROM weight_records WHERE animal_id = ? ORDER BY date DESC'
+  ).all(req.params.id);
+  res.json(weights);
+});
+
+router.post('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const { weight_kg, date, notes } = req.body;
+
+  if (weight_kg === undefined || weight_kg === null || typeof weight_kg !== 'number' || weight_kg <= 0) {
+    return res.status(422).json({ error: 'weight_kg must be a positive number' });
+  }
+  if (!date) {
+    return res.status(422).json({ error: 'date is required' });
+  }
+
+  const result = db.prepare(
+    'INSERT INTO weight_records (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
+  ).run(req.params.id, weight_kg, date, notes ?? null);
+
+  const record = db.prepare('SELECT * FROM weight_records WHERE id = ?').get(result.lastInsertRowid);
+  res.status(201).json(record);
+});
