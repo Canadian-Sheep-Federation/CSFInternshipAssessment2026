@@ -25,17 +25,62 @@ PyTorch will automatically use Apple's `mps` GPU backend on M-series Macs and CU
 
 ```bash
 # 1. Download DogFaceNet and lay it out as gallery / query / unknown splits.
-#    Caches the parquet under data/raw/ (gitignored).
+#    Caches the parquet under data/raw/ (gitignored, ~76 MB once).
 python scripts/prepare_dataset.py
 
-# 2. Compute embeddings for every image in the split.   (next commit)
+# 2. Compute embeddings for every image and cache them to .npz.
 python scripts/embed_dataset.py
 
-# 3. Score retrieval + open-set metrics and produce figures.  (next commit)
+# 3. Score retrieval + open-set metrics, write results/metrics.json,
+#    and render four figures into results/figures/.
 python scripts/evaluate.py
 ```
 
-A tiny pre-committed subset lives in `data/sample/` (3 known dogs + 2 unknown dogs, 11 images, ~160 KB). It lets you smoke-test the pipeline with `--data data/sample` without downloading anything.
+End-to-end runtime on the default 260-image split: ~10 s on CPU (Apple M-series), under 3 s on MPS.
+
+### Smoke test without downloading anything
+
+A 164 KB sample lives in `data/sample/` (3 known dogs + 2 unknown dogs, 11 images):
+
+```bash
+python scripts/embed_dataset.py --data data/sample --out results/sample-embeddings
+python scripts/evaluate.py --embeddings results/sample-embeddings --data data/sample
+```
+
+## Results
+
+Default split: 50 known dogs (1 reference + 3 queries each) and 20 held-out unknown dogs (3 queries each, no gallery entry) — DogFaceNet, DINOv2 ViT-S/14, frozen, 224×224.
+
+| Metric | Value |
+|---|---|
+| Closed-set Rank-1 | **91.3%** (137/150) |
+| Closed-set Rank-5 | **99.3%** (149/150) |
+| Closed-set mAP | **0.948** |
+| Open-set ROC AUC | **0.912** |
+| Open-set PR AUC | **0.964** |
+| F1-optimal threshold | **0.617** (F1 = 0.898) |
+
+Full numbers in [`results/metrics.json`](./results/metrics.json); failure analysis and the per-failure-mode mitigation discussion in [`REPORT.md`](./REPORT.md).
+
+### Figures
+
+| File | What it shows |
+|---|---|
+| [`results/figures/openset_roc_pr.png`](./results/figures/openset_roc_pr.png) | ROC + PR curves for the open-set decision. |
+| [`results/figures/openset_similarity_hist.png`](./results/figures/openset_similarity_hist.png) | Best-gallery-similarity histogram, known vs unknown, with the F1-optimal threshold marked. |
+| [`results/figures/retrieval_successes.png`](./results/figures/retrieval_successes.png) | Random correct retrievals: query + top-5 gallery hits, green=correct. |
+| [`results/figures/retrieval_failures.png`](./results/figures/retrieval_failures.png) | The four *worst-rank* failures: query + top-5, red=wrong. |
+
+## Sandboxed / restricted environments
+
+If `~/.cache` is not writable (CI sandboxes, some corporate setups), point Hugging Face at a workspace-local cache:
+
+```bash
+export HF_HOME="$PWD/data/raw/hf_cache"
+export HF_HUB_DISABLE_XET=1   # already defaulted in scripts/prepare_dataset.py
+```
+
+`HF_HUB_DISABLE_XET=1` is set in-script for `prepare_dataset.py` because the new Xet transport writes auxiliary state into `~/.cache` regardless of `HF_HOME`. For `embed_dataset.py`, model weights are fetched via `timm`, so both env vars need to be set if you're in a restricted environment.
 
 ## Dataset
 
