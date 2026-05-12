@@ -43,6 +43,27 @@
         <button type="submit">Log Event</button>
       </form>
     </section>
+
+    <section id="weight-section" style="display:none">
+      <h3>Weight History</h3>
+      <div class="latest-weight" id="latest-weight-display" style="margin-bottom: 1rem; padding: 0.75rem; background: #f0f9ff; border-left: 4px solid #0284c7; border-radius: 4px;">
+        <strong>Latest:</strong> <span id="latest-weight">—</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Weight (kg)</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+
+      <h4>Log Weight</h4>
+      <form id="weight-form">
+        <label>Weight (kg) <input type="number" name="weight_kg" step="0.1" min="0.1" required></label>
+        <label>Date <input type="date" name="date" required></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Log Weight</button>
+      </form>
+    </section>
   </main>
   <script src="app.js"></script>
   <script>
@@ -65,7 +86,9 @@
       `;
 
       document.getElementById('health-section').style.display = 'block';
+      document.getElementById('weight-section').style.display = 'block';
       await loadEvents();
+      await loadWeights();
     }
 
     async function loadEvents() {
@@ -83,12 +106,52 @@
         : '<tr><td colspan="4" class="empty">No events recorded.</td></tr>';
     }
 
+    async function loadWeights() {
+      const weights = await api.get(`/animals/${animalId}/weights`);
+      const tbody = document.getElementById('weights-body');
+      
+      if (weights.length > 0) {
+        // Display latest weight prominently
+        const latest = weights[0];
+        const latestDate = new Date(latest.date).toLocaleDateString('en-US', {
+          year: 'numeric', month: 'short', day: 'numeric'
+        });
+        document.getElementById('latest-weight').textContent =
+          `${latest.weight_kg} kg on ${latestDate}`;
+        
+        // Display all weights in table
+        tbody.innerHTML = weights.map(w => {
+          const date = new Date(w.date).toLocaleDateString('en-US', {
+            year: 'numeric', month: 'short', day: 'numeric'
+          });
+          return `
+            <tr>
+              <td>${date}</td>
+              <td>${w.weight_kg}</td>
+              <td>${w.notes ?? '—'}</td>
+            </tr>
+          `;
+        }).join('');
+      } else {
+        document.getElementById('latest-weight').textContent = 'No weights recorded';
+        tbody.innerHTML = '<tr><td colspan="3" class="empty">No weights recorded.</td></tr>';
+      }
+    }
+
     document.getElementById('event-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(e.target));
       await api.post(`/animals/${animalId}/health-events`, data);
       e.target.reset();
       await loadEvents();
+    });
+
+    document.getElementById('weight-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      await api.post(`/animals/${animalId}/weights`, data);
+      e.target.reset();
+      await loadWeights();
     });
 
     load();
