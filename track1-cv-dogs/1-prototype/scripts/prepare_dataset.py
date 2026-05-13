@@ -46,7 +46,7 @@ from tqdm import tqdm  # noqa: E402
 REPO_ID = "dimidagd/DogFaceNet_224resize"
 PARQUET_FILENAME = "data/train-00000-of-00001.parquet"
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO_ROOT / "data" / "processed"
 DEFAULT_CACHE = REPO_ROOT / "data" / "raw" / "hf_cache"
 

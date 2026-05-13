@@ -26,15 +26,15 @@ from pathlib import Path
 
 import numpy as np
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "1-prototype" / "src"))
 
 from reid.cv import Fold, leave_one_shot_out_folds, pool_known_shots, summarise  # noqa: E402
 from reid.metrics import closed_set_metrics, confusion_at_threshold, open_set_metrics  # noqa: E402
 from reid.pipeline import DogReID  # noqa: E402
 
-DEFAULT_EMB = REPO_ROOT / "results" / "embeddings"
-DEFAULT_RESULTS = REPO_ROOT / "results"
+DEFAULT_EMB = REPO_ROOT / "2-evaluation" / "results" / "embeddings"
+DEFAULT_RESULTS = REPO_ROOT / "2-evaluation" / "results"
 
 
 def parse_args() -> argparse.Namespace:

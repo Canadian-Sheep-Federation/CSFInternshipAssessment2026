@@ -12,8 +12,8 @@ venv/
 # Track 1 artifacts
 track1-cv-dogs/data/raw/
 track1-cv-dogs/data/processed/
-track1-cv-dogs/results/embeddings/
-track1-cv-dogs/results/cache/
+track1-cv-dogs/2-evaluation/results/embeddings/
+track1-cv-dogs/2-evaluation/results/cache/
 
 # OS
 .DS_Store

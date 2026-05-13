@@ -1,12 +1,20 @@
 # Track 1 — Dog Re-Identification
 
-A prototype pipeline that decides whether query images contain the **same individual dog** as a reference image (or small gallery of references). This is a re-identification (ReID) problem, not breed classification.
+A prototype pipeline that decides whether query images contain the **same individual dog** as a reference image (or small gallery of references). This is a re-identification (ReID) problem, not breed classification or detection.
 
-> Full task description: [`BRIEF.md`](./BRIEF.md). Written analysis: [`REPORT.md`](./REPORT.md) *(added once the pipeline is in place)*.
+Full task description: [`BRIEF.md`](./BRIEF.md).
 
-## Approach in one paragraph
+## Deliverables
 
-We embed every image (reference + queries) into a high-dimensional vector using a frozen self-supervised vision backbone (DINOv2 ViT-S/14), L2-normalize the embeddings, and rank queries by cosine similarity to the reference gallery. No fine-tuning — the baseline tests how far a strong general-purpose visual representation gets us before we add complexity. Open-set behaviour ("is this dog even in the gallery?") is handled by thresholding the top similarity.
+The folder layout mirrors the three deliverables required by the brief:
+
+| # | Folder | Deliverable | What lives there |
+|---|---|---|---|
+| 1 | [`1-prototype/`](./1-prototype/) | **Working Prototype** | `src/reid/` library + `prepare_dataset.py` (data acquisition). See [`1-prototype/README.md`](./1-prototype/README.md). |
+| 2 | [`2-evaluation/`](./2-evaluation/) | **Evaluation** | `embed_dataset.py`, `evaluate.py`, `cross_validate.py`, an EDA notebook, plus `results/` (metrics + figures + ablation). See [`2-evaluation/README.md`](./2-evaluation/README.md). |
+| 3 | [`3-report/`](./3-report/) | **Written Report** | [`3-report/REPORT.md`](./3-report/REPORT.md) — approach, failure modes, generalisation. |
+
+Shared across deliverables: `data/` (sample + downloaded cache), `requirements.txt`.
 
 ## Setup
 
@@ -21,41 +29,29 @@ pip install -r requirements.txt
 
 PyTorch will automatically use Apple's `mps` GPU backend on M-series Macs and CUDA on a Linux box with an NVIDIA GPU. CPU works too, just slower.
 
-## Usage
+## Quickstart (full pipeline, ~15 s end-to-end on Apple M-series)
 
 ```bash
-# 1. Download DogFaceNet and lay it out as gallery / query / unknown splits.
-#    Caches the parquet under data/raw/ (gitignored, ~76 MB once).
-python scripts/prepare_dataset.py
+# 1. Pull DogFaceNet (76 MB, cached after first run) and lay out the splits.
+python 1-prototype/scripts/prepare_dataset.py
 
-# 2. Compute embeddings for every image and cache them to .npz.
-python scripts/embed_dataset.py
+# 2. Embed everything and cache to 2-evaluation/results/embeddings/.
+python 2-evaluation/scripts/embed_dataset.py
 
-# 3. Score retrieval + open-set metrics, write results/metrics.json,
-#    and render four figures into results/figures/.
-python scripts/evaluate.py
+# 3. Score retrieval + open-set metrics, write metrics.json, render 4 figures.
+python 2-evaluation/scripts/evaluate.py
 
-# 4. Leave-one-shot-out cross-validation (4 folds).  Reuses the cached
-#    embeddings; takes a few seconds.
-python scripts/cross_validate.py
+# 4. Leave-one-shot-out cross-validation (4 folds). Reuses the cache.
+python 2-evaluation/scripts/cross_validate.py
 ```
 
-End-to-end runtime on the default 260-image split: ~10 s on CPU (Apple M-series), under 3 s on MPS. CV runs in ~3 s on top of that (no re-embedding).
+A 164 KB pre-committed sample under `data/sample/` lets you smoke-test without downloading the full dataset — see [`2-evaluation/README.md`](./2-evaluation/README.md#smoke-test).
 
-### Smoke test without downloading anything
-
-A 164 KB sample lives in `data/sample/` (3 known dogs + 2 unknown dogs, 11 images):
-
-```bash
-python scripts/embed_dataset.py --data data/sample --out results/sample-embeddings
-python scripts/evaluate.py --embeddings results/sample-embeddings --data data/sample
-```
-
-## Results
+## Results at a glance
 
 Default split: 50 known dogs and 20 held-out unknown dogs from DogFaceNet, 4 shots each, DINOv2 ViT-S/14 frozen at 224×224.
 
-Headline numbers are **mean ± std over 4 leave-one-shot-out folds** — every shot of every known dog gets a turn as the gallery reference. This isolates true model performance from the reference-pick lottery a single-fold report bakes in.
+Headline numbers are **mean ± std over 4 leave-one-shot-out folds** — every shot of every known dog gets a turn as the gallery reference, so the result reflects model performance rather than reference-pick luck.
 
 | Metric | LOOCV mean ± std | min – max |
 |---|---|---|
@@ -67,18 +63,49 @@ Headline numbers are **mean ± std over 4 leave-one-shot-out folds** — every s
 | F1-optimal threshold | **0.618 ± 0.006** | 0.613 – 0.628 |
 | F1 at that threshold | **0.898 ± 0.008** | 0.891 – 0.910 |
 
-The F1-optimal threshold is remarkably stable across folds — strong evidence that ≈0.62 is a real operating point, not a coincidence of one reference pick.
+Per-fold values in [`2-evaluation/results/cv_metrics.json`](./2-evaluation/results/cv_metrics.json); discussion + failure analysis + sheep generalisation in [`3-report/REPORT.md`](./3-report/REPORT.md).
 
-Full per-fold values in [`results/cv_metrics.json`](./results/cv_metrics.json). [`results/metrics.json`](./results/metrics.json) is the single-fold view used by the figures below.
+## Full project layout
 
-### Figures
-
-| File | What it shows |
-|---|---|
-| [`results/figures/openset_roc_pr.png`](./results/figures/openset_roc_pr.png) | ROC + PR curves for the open-set decision. |
-| [`results/figures/openset_similarity_hist.png`](./results/figures/openset_similarity_hist.png) | Best-gallery-similarity histogram, known vs unknown, with the F1-optimal threshold marked. |
-| [`results/figures/retrieval_successes.png`](./results/figures/retrieval_successes.png) | Random correct retrievals: query + top-5 gallery hits, green=correct. |
-| [`results/figures/retrieval_failures.png`](./results/figures/retrieval_failures.png) | The four *worst-rank* failures: query + top-5, red=wrong. |
+```
+track1-cv-dogs/
+├── BRIEF.md                 # task description (given)
+├── README.md                # this file (deliverable index)
+├── requirements.txt
+├── data/
+│   ├── sample/              # committed smoke-test sample (~160 KB)
+│   ├── raw/                 # downloaded parquet cache  (gitignored)
+│   └── processed/           # gallery / query / unknown (gitignored)
+│
+├── 1-prototype/             # Deliverable 1: Working Prototype
+│   ├── README.md
+│   ├── src/reid/
+│   │   ├── data.py          # dataset layout helpers
+│   │   ├── embed.py         # DINOv2 backbone wrapper
+│   │   ├── pipeline.py      # ReID class: enroll + score + predict
+│   │   ├── metrics.py       # rank-k, mAP, ROC/PR (pure functions)
+│   │   ├── cv.py            # leave-one-shot-out utilities
+│   │   └── viz.py           # matplotlib helpers
+│   └── scripts/
+│       └── prepare_dataset.py
+│
+├── 2-evaluation/            # Deliverable 2: Evaluation
+│   ├── README.md
+│   ├── scripts/
+│   │   ├── embed_dataset.py
+│   │   ├── evaluate.py
+│   │   └── cross_validate.py
+│   ├── notebooks/
+│   │   └── eda.ipynb        # dataset exploration
+│   └── results/
+│       ├── metrics.json       # single-fold (fold 0)
+│       ├── cv_metrics.json    # LOOCV summary + per-fold
+│       ├── ablation.json      # 4-model ablation reference data
+│       └── figures/*.png      # 4 PNGs
+│
+└── 3-report/                # Deliverable 3: Written Report
+    └── REPORT.md
+```
 
 ## Sandboxed / restricted environments
 
@@ -86,51 +113,7 @@ If `~/.cache` is not writable (CI sandboxes, some corporate setups), point Huggi
 
 ```bash
 export HF_HOME="$PWD/data/raw/hf_cache"
-export HF_HUB_DISABLE_XET=1   # already defaulted in scripts/prepare_dataset.py
+export HF_HUB_DISABLE_XET=1   # already defaulted in 1-prototype/scripts/prepare_dataset.py
 ```
 
-`HF_HUB_DISABLE_XET=1` is set in-script for `prepare_dataset.py` because the new Xet transport writes auxiliary state into `~/.cache` regardless of `HF_HOME`. For `embed_dataset.py`, model weights are fetched via `timm`, so both env vars need to be set if you're in a restricted environment.
-
-## Dataset
-
-Source: [`dimidagd/DogFaceNet_224resize`](https://huggingface.co/datasets/dimidagd/DogFaceNet_224resize) on Hugging Face — a 224×224 face-cropped mirror of DogFaceNet, 8,363 images across 1,390 individual dogs. The original DogFaceNet repo distributes via Google Drive; the HF mirror is a clean HTTP download.
-
-`prepare_dataset.py` defaults to enrolling **50 known dogs** (1 reference + up to 3 queries each) plus **20 held-out "unknown" dogs** whose photos only appear as queries — used to evaluate open-set behaviour. Override with `--known`, `--unknown`, `--max-queries`, `--seed`.
-
-## Project layout
-
-```
-track1-cv-dogs/
-├── BRIEF.md              # task description (given)
-├── REPORT.md             # written analysis (~500 words)
-├── README.md             # this file
-├── requirements.txt
-├── configs/
-│   └── default.yaml      # model, image size, threshold, paths
-├── src/
-│   └── reid/             # importable library code
-│       ├── __init__.py
-│       ├── embed.py      # backbone wrapper
-│       ├── pipeline.py   # ReID class: enroll + query
-│       ├── data.py       # dataset layout helpers
-│       ├── metrics.py    # rank-k, mAP, ROC/PR
-│       ├── cv.py         # leave-one-shot-out CV utilities
-│       └── viz.py        # success/failure montages
-├── scripts/              # CLI entry points
-│   ├── prepare_dataset.py
-│   ├── embed_dataset.py
-│   ├── evaluate.py       # single-fold eval + figures
-│   └── cross_validate.py # leave-one-shot-out CV
-├── data/
-│   ├── sample/           # tiny committed sample for smoke tests
-│   ├── raw/              # downloaded parquet cache (gitignored)
-│   └── processed/        # gallery / query / unknown splits (gitignored)
-└── results/
-    ├── metrics.json
-    └── figures/
-```
-
-## What this is and isn't
-
-- **Is:** a small, honest prototype with a real evaluation, a few visualisations, and a written discussion of where it breaks.
-- **Isn't:** a production system, a fine-tuned identity model, or a benchmark-chasing exercise.
+`HF_HUB_DISABLE_XET=1` is set in-script for `prepare_dataset.py` because the Xet transport writes auxiliary state into `~/.cache` regardless of `HF_HOME`. For `embed_dataset.py`, model weights are fetched via `timm`, so both env vars need to be set if you're in a restricted environment.

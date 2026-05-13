@@ -34,14 +34,14 @@ os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
 import numpy as np  # noqa: E402
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "src"))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "1-prototype" / "src"))
 
 from reid.data import load_split  # noqa: E402
 from reid.embed import Embedder  # noqa: E402
 
 DEFAULT_DATA = REPO_ROOT / "data" / "processed"
-DEFAULT_OUT = REPO_ROOT / "results" / "embeddings"
+DEFAULT_OUT = REPO_ROOT / "2-evaluation" / "results" / "embeddings"
 SPLITS = ("gallery", "query", "unknown")
 
 
