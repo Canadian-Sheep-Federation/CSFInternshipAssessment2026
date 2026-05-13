@@ -69,7 +69,7 @@ Headline numbers are **mean ± std over 4 leave-one-shot-out folds** — every s
 
 The F1-optimal threshold is remarkably stable across folds — strong evidence that ≈0.62 is a real operating point, not a coincidence of one reference pick.
 
-Full per-fold values in [`results/cv_metrics.json`](./results/cv_metrics.json). [`results/metrics.json`](./results/metrics.json) is the single-fold view used by the figures below.
+Full per-fold values in [`results/cv_metrics.json`](./results/cv_metrics.json). [`results/metrics_fold0.json`](./results/metrics_fold0.json) is the single-fold view used by the figures below.
 
 ### Figures
 
