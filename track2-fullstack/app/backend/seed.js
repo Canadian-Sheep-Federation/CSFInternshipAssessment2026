@@ -1,10 +1,25 @@
+/**
+ * seed.js
+ *
+ * Populates the database with representative sample data for development and
+ * manual testing. Run once after a fresh install:
+ *
+ *   node seed.js
+ *
+ * The script is idempotent: it clears all tables before inserting so it can
+ * be run repeatedly without accumulating duplicate rows.
+ *
+ * Note: occupancy is not stored. It is derived at query time. No
+ * animal_count column exists on paddocks.
+ */
+
 const { db, initDb } = require('./db');
 
 initDb();
 
-db.exec('DELETE FROM health_events; DELETE FROM animals; DELETE FROM paddocks;');
+db.exec('DELETE FROM weights; DELETE FROM health_events; DELETE FROM animals; DELETE FROM paddocks;');
 
-const insertPaddock = db.prepare('INSERT INTO paddocks (name, capacity, animal_count) VALUES (?, ?, 0)');
+const insertPaddock = db.prepare('INSERT INTO paddocks (name, capacity) VALUES (?, ?)');
 const northId = insertPaddock.run('North Paddock', 50).lastInsertRowid;
 const southId = insertPaddock.run('South Paddock', 30).lastInsertRowid;
 const eastId  = insertPaddock.run('East Paddock',  40).lastInsertRowid;
@@ -29,13 +44,9 @@ const animalsData = [
   ['Gwen',  'TAG-012', 'Merino',  '2022-02-07', eastId],
 ];
 
-const updateCount = db.prepare('UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?');
-
-const animalIds = animalsData.map(([name, tag, breed, dob, paddockId]) => {
-  const id = insertAnimal.run(name, tag, breed, dob, paddockId).lastInsertRowid;
-  updateCount.run(paddockId);
-  return id;
-});
+const animalIds = animalsData.map(([name, tag, breed, dob, paddockId]) =>
+  insertAnimal.run(name, tag, breed, dob, paddockId).lastInsertRowid
+);
 
 const insertEvent = db.prepare(
   'INSERT INTO health_events (animal_id, event_type, notes, date, vet_name) VALUES (?, ?, ?, ?, ?)'
@@ -52,6 +63,21 @@ animalIds.slice(0, 6).forEach((animalId, i) => {
     `2024-${String((i % 9) + 1).padStart(2, '0')}-15`,
     vets[i % 2]
   );
+});
+
+const insertWeight = db.prepare(
+  'INSERT INTO weights (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
+);
+
+const weightData = [
+  [animalIds[0], 62.5, '2024-11-01', 'Post-shearing weigh-in'],
+  [animalIds[0], 58.0, '2024-08-15', null],
+  [animalIds[1], 71.2, '2024-10-20', 'Pre-sale assessment'],
+  [animalIds[2], 55.8, '2024-09-05', null],
+];
+
+weightData.forEach(([animalId, weightKg, date, notes]) => {
+  insertWeight.run(animalId, weightKg, date, notes);
 });
 
 console.log('Database seeded successfully.');
