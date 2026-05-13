@@ -18,6 +18,17 @@
     <a href="animals.html" class="back-link">← Back to Animals</a>
     <div id="animal-detail"><p class="loading">Loading…</p></div>
 
+    <section id="reassign-section" style="display:none">
+      <h3>Assign Paddock</h3>
+      <form id="reassign-form">
+        <label>Paddock
+          <select name="paddock_id" id="paddock-select"></select>
+        </label>
+        <button type="submit">Save</button>
+      </form>
+      <p id="reassign-error" class="error" style="display:none"></p>
+    </section>
+
     <section id="weight-section" style="display:none">
       <h3>Weight History</h3>
       <p id="latest-weight" class="latest-weight"></p>
@@ -70,7 +81,10 @@
     const animalId = params.get('id');
 
     async function load() {
-      const animal = await api.get(`/animals/${animalId}`);
+      const [animal, paddocks] = await Promise.all([
+        api.get(`/animals/${animalId}`),
+        api.get('/paddocks'),
+      ]);
 
       document.title = `${animal.name} — FarmTracker`;
 
@@ -88,7 +102,7 @@
       const fields = [
         ['Breed', animal.breed ?? '—'],
         ['Date of Birth', animal.date_of_birth ?? '—'],
-        ['Paddock', animal.paddock_id ?? 'Unassigned'],
+        ['Paddock', animal.paddock_name ?? 'Unassigned'],
       ];
       fields.forEach(([label, value]) => {
         const dt = document.createElement('dt');
@@ -102,6 +116,21 @@
       const container = document.getElementById('animal-detail');
       container.replaceChildren(header, dl);
 
+      // Populate paddock dropdown
+      const select = document.getElementById('paddock-select');
+      const noneOption = document.createElement('option');
+      noneOption.value = '';
+      noneOption.textContent = 'Unassigned';
+      select.appendChild(noneOption);
+      paddocks.forEach(p => {
+        const option = document.createElement('option');
+        option.value = p.id;
+        option.textContent = `${p.name} (${p.animal_count}/${p.capacity})`;
+        if (p.id === animal.paddock_id) option.selected = true;
+        select.appendChild(option);
+      });
+
+      document.getElementById('reassign-section').style.display = 'block';
       document.getElementById('weight-section').style.display = 'block';
       document.getElementById('health-section').style.display = 'block';
       await loadWeights();
@@ -152,6 +181,20 @@
         tbody.replaceChildren(...rows);
       }
     }
+
+    document.getElementById('reassign-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('reassign-error');
+      errorEl.style.display = 'none';
+      const paddock_id = document.getElementById('paddock-select').value;
+      try {
+        await api.put(`/animals/${animalId}`, { paddock_id: paddock_id ? parseInt(paddock_id) : null });
+        await load();
+      } catch (err) {
+        errorEl.textContent = err.message || 'Failed to reassign paddock.';
+        errorEl.style.display = 'block';
+      }
+    });
 
     document.getElementById('weight-form').addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -24,7 +24,10 @@ const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`PUT ${path} failed: ${res.status}`);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json.error || `PUT ${path} failed: ${res.status}`);
+    }
     return res.json();
   },
   async delete(path) {
