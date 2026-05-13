@@ -1,17 +1,11 @@
-"""Frozen vision backbone wrapper.
+"""Frozen DINOv2 (timm) backbone: PIL images -> L2-normalised embeddings.
 
-The embedder turns a PIL image (or a batch of them) into an L2-normalised
-feature vector. We use a self-supervised DINOv2 ViT via timm, with no
-fine-tuning -- the entire ReID pipeline rides on the quality of these
-generic features, which is exactly what we want to evaluate first before
-adding complexity.
-
-Important design choices live next to the code that implements them; see
-README and REPORT for the longer rationale.
+No fine-tuning; see README / REPORT for rationale.
 """
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
@@ -55,10 +49,10 @@ class Embedder:
         # positional embeddings to our chosen resolution -- DINOv2 was
         # pretrained at 518, but 224 is ~5x faster on CPU/MPS with only
         # a small accuracy hit on ReID-style tasks.
-        kwargs: dict = dict(pretrained=True, num_classes=0)
+        create_kw: dict = {"pretrained": True, "num_classes": 0}
         if image_size is not None:
-            kwargs["img_size"] = image_size
-        self.model = timm.create_model(model_name, **kwargs)
+            create_kw["img_size"] = image_size
+        self.model = timm.create_model(model_name, **create_kw)
         self.model.eval().to(self.device)
 
         data_cfg = timm.data.resolve_model_data_config(self.model)
@@ -97,3 +91,19 @@ class Embedder:
         finally:
             for im in images:
                 im.close()
+
+
+def load_cached_embeddings(path: Path) -> tuple[np.ndarray, list[str], list[str]]:
+    """Load a split .npz produced by ``embed_dataset.py`` (embeddings, dog_ids, paths)."""
+    if not path.exists():
+        raise FileNotFoundError(f"Missing {path}. Run 2-evaluation/scripts/embed_dataset.py first.")
+    data = np.load(path, allow_pickle=False)
+    return data["embeddings"], list(data["dog_ids"]), list(data["paths"])
+
+
+def load_cached_embeddings_or_exit(path: Path) -> tuple[np.ndarray, list[str], list[str]]:
+    """Like :func:`load_cached_embeddings` but ``sys.exit`` on missing file (CLI scripts)."""
+    try:
+        return load_cached_embeddings(path)
+    except FileNotFoundError as e:
+        sys.exit(str(e))

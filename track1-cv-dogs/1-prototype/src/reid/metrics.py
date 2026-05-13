@@ -25,6 +25,11 @@ from sklearn.metrics import auc, precision_recall_curve, roc_curve
 from .pipeline import DogReID
 
 
+def _is_known_query(query_ids: list[str], unknown_label: str) -> np.ndarray:
+    """1 = in-gallery dog, 0 = open-set unknown placeholder."""
+    return np.array([0 if qid == unknown_label else 1 for qid in query_ids], dtype=np.int64)
+
+
 @dataclass
 class ClosedSetMetrics:
     """Rank-k accuracy + mAP for queries whose ground-truth dog IS in the gallery."""
@@ -99,7 +104,7 @@ def open_set_metrics(sims: np.ndarray, query_ids: list[str], unknown_label: str 
     if sims.shape[0] != len(query_ids):
         raise ValueError("sims rows must match number of query ids.")
     scores = sims.max(axis=1)
-    y_true = np.array([0 if qid == unknown_label else 1 for qid in query_ids])
+    y_true = _is_known_query(query_ids, unknown_label)
 
     if y_true.sum() == 0 or y_true.sum() == len(y_true):
         raise ValueError(
@@ -137,7 +142,7 @@ def open_set_metrics(sims: np.ndarray, query_ids: list[str], unknown_label: str 
 def confusion_at_threshold(sims: np.ndarray, query_ids: list[str], threshold: float, unknown_label: str = DogReID.UNKNOWN_LABEL) -> dict[str, int]:
     """Counts of the four outcomes when we threshold + take top-1."""
     scores = sims.max(axis=1)
-    y_known = np.array([0 if qid == unknown_label else 1 for qid in query_ids])
+    y_known = _is_known_query(query_ids, unknown_label)
     accepted = scores >= threshold
 
     tp = int(((accepted == 1) & (y_known == 1)).sum())  # known + accepted

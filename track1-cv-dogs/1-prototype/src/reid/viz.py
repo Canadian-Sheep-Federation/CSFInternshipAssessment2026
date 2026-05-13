@@ -15,6 +15,12 @@ import numpy as np
 from PIL import Image
 
 
+def _save_fig(fig, out_path: Path, *, dpi: int) -> None:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=dpi)
+    plt.close(fig)
+
+
 def plot_roc_pr(
     fpr: np.ndarray,
     tpr: np.ndarray,
@@ -43,9 +49,7 @@ def plot_roc_pr(
     axes[1].legend(loc="lower left")
 
     fig.tight_layout()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
+    _save_fig(fig, out_path, dpi=150)
 
 
 def plot_similarity_histogram(
@@ -66,9 +70,7 @@ def plot_similarity_histogram(
     ax.legend()
     ax.grid(alpha=0.3)
     fig.tight_layout()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=150)
-    plt.close(fig)
+    _save_fig(fig, out_path, dpi=150)
 
 
 def plot_retrieval_examples(
@@ -123,8 +125,5 @@ def plot_retrieval_examples(
 
     fig.suptitle(title, fontsize=12)
     fig.tight_layout()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    # 100 dpi keeps the committed PNG well under 1 MB while keeping
-    # 224x224 thumbnails readable. Bump for slide-deck output.
-    fig.savefig(out_path, dpi=100)
-    plt.close(fig)
+    # 100 dpi keeps PNGs small while 224 thumbnails stay readable.
+    _save_fig(fig, out_path, dpi=100)

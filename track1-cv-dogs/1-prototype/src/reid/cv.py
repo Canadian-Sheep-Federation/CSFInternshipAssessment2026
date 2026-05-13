@@ -16,9 +16,9 @@ performance instead of a coin flip.
 
 What this module is and isn't
 -----------------------------
-- We rotate the *gallery photo within each known dog*. Each fold still
+- We rotate the gallery photo within each known dog. Each fold still
   has 1 reference per dog (matches the single-fold protocol).
-- We do **not** change which dogs are in the open-set "unknown" pool;
+- We do not change which dogs are in the open-set "unknown" pool;
   varying that requires a different experiment.
 - We assume every known dog has the same number of shots (call it N);
   then there are exactly N folds. ``pool_known_shots`` enforces this
@@ -27,7 +27,6 @@ What this module is and isn't
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -41,7 +40,7 @@ class PooledKnownSplit:
     embeddings: np.ndarray  # (N, D), L2-normalised
     dog_ids: np.ndarray  # (N,), str
     paths: np.ndarray  # (N,), str (for figures + diagnostics)
-    dog_to_indices: "OrderedDict[str, list[int]]"  # dog_id -> row indices, in shot order
+    dog_to_indices: dict[str, list[int]]  # dog_id -> row indices, in shot order
 
     @property
     def n_folds(self) -> int:
@@ -68,7 +67,7 @@ def pool_known_shots(
     dog_ids = np.array(list(g_ids) + list(q_ids))
     paths = np.array(list(g_paths) + list(q_paths))
 
-    dog_to_indices: "OrderedDict[str, list[int]]" = OrderedDict()
+    dog_to_indices: dict[str, list[int]] = {}
     for idx, dog_id in enumerate(dog_ids):
         dog_to_indices.setdefault(str(dog_id), []).append(int(idx))
 

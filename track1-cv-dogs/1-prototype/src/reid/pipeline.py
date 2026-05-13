@@ -7,7 +7,6 @@ by :meth:`score`, which downstream metrics consume.
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from dataclasses import dataclass
 
 import numpy as np
@@ -69,8 +68,8 @@ class DogReID:
         if len(embeddings) == 0:
             raise ValueError("Cannot enroll an empty gallery.")
 
-        # Group embeddings by dog_id, preserve first-seen order for stable indexing.
-        grouped: "OrderedDict[str, list[np.ndarray]]" = OrderedDict()
+        # Group by dog_id; dict insertion order preserves first-seen indexing.
+        grouped: dict[str, list[np.ndarray]] = {}
         for emb, dog_id in zip(embeddings, dog_ids):
             grouped.setdefault(dog_id, []).append(emb)
 
