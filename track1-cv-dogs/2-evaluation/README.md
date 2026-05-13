@@ -26,6 +26,17 @@ How to reproduce every number and figure in the report.
 
 Every result here can be regenerated from a clean checkout in three commands (see below).
 
+## EDA notebook
+
+[`notebooks/eda.ipynb`](./notebooks/eda.ipynb) characterises the dataset before the pipeline ever runs: shots-per-dog distribution across the full 1,393 dogs, the 50 / 20 / 60 split layout, a within-dog variation montage, a gallery × gallery similarity heatmap, and the known-vs-unknown best-similarity histogram. **Outputs are committed inline (~1.2 MB), so it renders directly on GitHub.**
+
+To re-execute locally:
+
+```bash
+pip install notebook        # not in requirements.txt -- optional viewer dep
+jupyter notebook 2-evaluation/notebooks/eda.ipynb
+```
+
 ## Reproducing all numbers
 
 Assumes you've already run `1-prototype/scripts/prepare_dataset.py` (76 MB DogFaceNet download). From the repo root:
