@@ -145,7 +145,7 @@ router.post('/:id/weights', (req, res) => {
   const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
   if (!animal) return res.status(404).json({ error: 'Animal not found' });
 
-  if (!weight_kg || weight_kg <=0) {
+  if (!weight_kg || isNaN(weight_kg) || weight_kg <=0) {
     return res.status(422).json({ error: 'weight_kg is required and must be positive' });
   }
 
