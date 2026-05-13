@@ -1,0 +1,24 @@
+{
+  "n_gallery_dogs": 50,
+  "n_known_queries": 150,
+  "n_unknown_queries": 60,
+  "embedding_dim": 384,
+  "closed_set": {
+    "rank1": 0.9133333333333333,
+    "rank5": 0.9933333333333333,
+    "map": 0.9477777777777779
+  },
+  "open_set": {
+    "roc_auc": 0.912,
+    "pr_auc": 0.9637551962071563,
+    "f1_best": 0.8980891719745222,
+    "threshold_f1_optimal": 0.6173690557479858,
+    "threshold_used": 0.6173690557479858,
+    "confusion": {
+      "tp": 141,
+      "fp": 23,
+      "tn": 37,
+      "fn": 9
+    }
+  }
+}

@@ -1,2 +1,23 @@
 _ignore/
 node_modules/
+
+# Local continuity notes for AI / future sessions (do not submit)
+handoff.md
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# Track 1 artifacts
+track1-cv-dogs/data/raw/
+track1-cv-dogs/data/processed/
+track1-cv-dogs/2-evaluation/results/embeddings/
+track1-cv-dogs/2-evaluation/results/cache/
+
+# OS
+.DS_Store
+Thumbs.db
