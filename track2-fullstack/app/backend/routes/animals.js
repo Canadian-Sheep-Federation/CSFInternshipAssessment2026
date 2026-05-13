@@ -62,7 +62,10 @@ router.put('/:id', (req, res) => {
     paddock_id:    'paddock_id' in req.body ? req.body.paddock_id : animal.paddock_id,
   };
 
-  if (updates.paddock_id !== animal.paddock_id) {
+  //making the updates into transactions in case of failures
+  const updateAnimal = db.transaction(() => {
+    if (updates.paddock_id !== animal.paddock_id) {
+      
     //decrement old paddock count 
     if (animal.paddock_id) {
       db.prepare(
@@ -75,14 +78,22 @@ router.put('/:id', (req, res) => {
       db.prepare(
         'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
       ).run(updates.paddock_id);
+      }
     }
-  }
-
-  db.prepare(`
+    
+    db.prepare(`
     UPDATE animals
     SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
     WHERE id = ?
-  `).run(updates.name, updates.tag_number, updates.breed, updates.date_of_birth, updates.paddock_id, req.params.id);
+  `).run(updates.name, 
+         updates.tag_number, 
+         updates.breed, 
+         updates.date_of_birth, 
+         updates.paddock_id, 
+         req.params.id);
+  });
+
+  updateAnimal();
 
   const updated = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
   res.json(updated);
