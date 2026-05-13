@@ -18,6 +18,37 @@
     <a href="animals.html" class="back-link">← Back to Animals</a>
     <div id="animal-detail"><p class="loading">Loading…</p></div>
 
+    <section id="reassign-section" style="display:none">
+      <h3>Assign Paddock</h3>
+      <form id="reassign-form">
+        <label>Paddock
+          <select name="paddock_id" id="paddock-select"></select>
+        </label>
+        <button type="submit">Save</button>
+      </form>
+      <p id="reassign-error" class="error" style="display:none"></p>
+    </section>
+
+    <section id="weight-section" style="display:none">
+      <h3>Weight History</h3>
+      <p id="latest-weight" class="latest-weight"></p>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Weight (kg)</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+
+      <h4>Log Weight</h4>
+      <form id="weight-form">
+        <label>Weight (kg) <input type="number" name="weight_kg" step="0.1" min="0.1" required></label>
+        <label>Date <input type="date" name="date" required></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Log Weight</button>
+      </form>
+      <p id="weight-error" class="error" style="display:none"></p>
+    </section>
+
     <section id="health-section" style="display:none">
       <h3>Health Events</h3>
       <table>
@@ -50,38 +81,138 @@
     const animalId = params.get('id');
 
     async function load() {
-      const animal = await api.get(`/animals/${animalId}`);
+      const [animal, paddocks] = await Promise.all([
+        api.get(`/animals/${animalId}`),
+        api.get('/paddocks'),
+      ]);
 
       document.title = `${animal.name} — FarmTracker`;
-      document.getElementById('animal-detail').innerHTML = `
-        <div class="animal-header">
-          <h2>${animal.name}<span class="tag">${animal.tag_number}</span></h2>
-        </div>
-        <dl>
-          <dt>Breed</dt>       <dd>${animal.breed ?? '—'}</dd>
-          <dt>Date of Birth</dt><dd>${animal.date_of_birth ?? '—'}</dd>
-          <dt>Paddock</dt>     <dd>${animal.paddock_id ?? 'Unassigned'}</dd>
-        </dl>
-      `;
 
+      const header = document.createElement('div');
+      header.className = 'animal-header';
+      const h2 = document.createElement('h2');
+      h2.textContent = animal.name;
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = animal.tag_number;
+      h2.appendChild(tag);
+      header.appendChild(h2);
+
+      const dl = document.createElement('dl');
+      const fields = [
+        ['Breed', animal.breed ?? '—'],
+        ['Date of Birth', animal.date_of_birth ?? '—'],
+        ['Paddock', animal.paddock_name ?? 'Unassigned'],
+      ];
+      fields.forEach(([label, value]) => {
+        const dt = document.createElement('dt');
+        dt.textContent = label;
+        const dd = document.createElement('dd');
+        dd.textContent = value;
+        dl.appendChild(dt);
+        dl.appendChild(dd);
+      });
+
+      const container = document.getElementById('animal-detail');
+      container.replaceChildren(header, dl);
+
+      // Populate paddock dropdown
+      const select = document.getElementById('paddock-select');
+      const noneOption = document.createElement('option');
+      noneOption.value = '';
+      noneOption.textContent = 'Unassigned';
+      select.appendChild(noneOption);
+      paddocks.forEach(p => {
+        const option = document.createElement('option');
+        option.value = p.id;
+        option.textContent = `${p.name} (${p.animal_count}/${p.capacity})`;
+        if (p.id === animal.paddock_id) option.selected = true;
+        select.appendChild(option);
+      });
+
+      document.getElementById('reassign-section').style.display = 'block';
+      document.getElementById('weight-section').style.display = 'block';
       document.getElementById('health-section').style.display = 'block';
+      await loadWeights();
       await loadEvents();
+    }
+
+    async function loadWeights() {
+      const weights = await api.get(`/animals/${animalId}/weights`);
+      const tbody = document.getElementById('weights-body');
+      const latestEl = document.getElementById('latest-weight');
+
+      if (!weights.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="empty">No weights recorded.</td></tr>';
+        latestEl.textContent = '';
+      } else {
+        const latest = weights[0];
+        const latestDate = new Date(latest.date).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+        latestEl.textContent = `Latest: ${latest.weight_kg} kg on ${latestDate}`;
+
+        const rows = weights.map(w => {
+          const tr = document.createElement('tr');
+          [w.date, `${w.weight_kg} kg`, w.notes ?? '—'].forEach(val => {
+            const td = document.createElement('td');
+            td.textContent = val;
+            tr.appendChild(td);
+          });
+          return tr;
+        });
+        tbody.replaceChildren(...rows);
+      }
     }
 
     async function loadEvents() {
       const events = await api.get(`/animals/${animalId}/health-events`);
       const tbody = document.getElementById('events-body');
-      tbody.innerHTML = events.length
-        ? events.map(e => `
-            <tr>
-              <td>${e.date}</td>
-              <td>${e.event_type}</td>
-              <td>${e.vet_name ?? '—'}</td>
-              <td>${e.notes ?? '—'}</td>
-            </tr>
-          `).join('')
-        : '<tr><td colspan="4" class="empty">No events recorded.</td></tr>';
+      if (!events.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">No events recorded.</td></tr>';
+      } else {
+        const rows = events.map(e => {
+          const tr = document.createElement('tr');
+          [e.date, e.event_type, e.vet_name ?? '—', e.notes ?? '—'].forEach(val => {
+            const td = document.createElement('td');
+            td.textContent = val;
+            tr.appendChild(td);
+          });
+          return tr;
+        });
+        tbody.replaceChildren(...rows);
+      }
     }
+
+    document.getElementById('reassign-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('reassign-error');
+      errorEl.style.display = 'none';
+      const paddock_id = document.getElementById('paddock-select').value;
+      try {
+        await api.put(`/animals/${animalId}`, { paddock_id: paddock_id ? parseInt(paddock_id) : null });
+        await load();
+      } catch (err) {
+        errorEl.textContent = err.message || 'Failed to reassign paddock.';
+        errorEl.style.display = 'block';
+      }
+    });
+
+    document.getElementById('weight-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('weight-error');
+      errorEl.style.display = 'none';
+
+      const data = Object.fromEntries(new FormData(e.target));
+      data.weight_kg = parseFloat(data.weight_kg);
+
+      try {
+        await api.post(`/animals/${animalId}/weights`, data);
+        e.target.reset();
+        await loadWeights();
+      } catch (err) {
+        errorEl.textContent = err.message || 'Failed to log weight.';
+        errorEl.style.display = 'block';
+      }
+    });
 
     document.getElementById('event-form').addEventListener('submit', async (e) => {
       e.preventDefault();
