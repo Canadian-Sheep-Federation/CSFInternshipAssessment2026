@@ -54,21 +54,27 @@
         return;
       }
 
-      tbody.innerHTML = animals.map(a => {
+      const rows = animals.map(a => {
         const event = a.latest_health_event
           ? `${a.latest_health_event.event_type} (${a.latest_health_event.date})`
           : '—';
-        return `
-          <tr>
-            <td>${a.tag_number}</td>
-            <td>${a.name}</td>
-            <td>${a.breed ?? '—'}</td>
-            <td>${a.paddock_id ?? '—'}</td>
-            <td>${event}</td>
-            <td><a href="animal-detail.html?id=${a.id}">View</a></td>
-          </tr>
-        `;
-      }).join('');
+
+        const tr = document.createElement('tr');
+        [a.tag_number, a.name, a.breed ?? '—', a.paddock_id ?? '—', event].forEach(val => {
+          const td = document.createElement('td');
+          td.textContent = val;
+          tr.appendChild(td);
+        });
+        const tdLink = document.createElement('td');
+        const link = document.createElement('a');
+        link.href = `animal-detail.html?id=${encodeURIComponent(a.id)}`;
+        link.textContent = 'View';
+        tdLink.appendChild(link);
+        tr.appendChild(tdLink);
+        return tr;
+      });
+
+      tbody.replaceChildren(...rows);
 
       document.getElementById('page-info').textContent = `Page ${currentPage + 1}`;
       document.getElementById('prev-btn').disabled = currentPage === 0;
