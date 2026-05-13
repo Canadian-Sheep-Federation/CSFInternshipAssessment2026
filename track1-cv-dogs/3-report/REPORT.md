@@ -6,10 +6,20 @@ The pipeline embeds every image with a frozen **DINOv2 ViT-S/14** backbone (load
 
 Key decisions:
 
-- **DINOv2 over CLIP.** DINOv2 is self-supervised, biased toward visual structure rather than caption-aligned semantics — exactly the inductive bias for instance-level discrimination. CLIP is more biased toward categorical features ("a golden retriever") than identity.
+- **Self-supervised ViT (DINOv2) vs supervised classifiers.** ImageNet-supervised ViTs optimise thousands of *categories*: the training signal encourages collapsing within-class appearance so different individuals of the same breed can look very similar in embedding space. DINO-style self-distillation instead rewards *instance-consistent* patch correspondences across heavy augmentations, which tends to preserve fine-grained texture, markings, and geometry — the cues that actually separate two golden retrievers. For ReID, that inductive bias is the right family to start from; the meaningful comparison is SSL versus class-supervised backbones.
 - **No fine-tuning.** A 5–7 day prototype should first answer "how far do pretrained features get us?" before paying the cost (data, loss design, hyperparameter search) of ArcFace/triplet training. The frozen baseline turns out to be strong enough to make that trade-off worth pricing carefully.
 - **224×224 with positional-embedding interpolation.** DINOv2 was pretrained at 518; 224 cuts compute ~5× on CPU/MPS with only a marginal accuracy hit, and `timm`'s `img_size=` does the interpolation correctly.
 - **Centroid gallery.** Mean of unit vectors then renormalised. Standard ReID practice; weights every shot equally on the unit sphere.
+
+### Alternatives to DINOv2 worth exploring
+
+More relevant axes (DINO variants on the same folds are summarised in `ablation.json`):
+
+1. **Stay in the DINO family, add capacity / resolution.** On our cached four-fold ablation, **DINOv2 ViT-B/14 @ 224** improves mean closed-set Rank-1 and mAP over **ViT-S/14 @ 224** with higher latency. **ViT-S @ native 518×518** does not monotonically beat ViT-S @ 224 on those folds (mean Rank-1 is slightly lower; variance across folds is visible), so resolution scaling should be **measured**, not assumed. ViT-L and 518 for larger variants remain natural next tries.
+2. **Metric learning on top of frozen or partially frozen features.** ArcFace / CosFace / triplet on DogFaceNet identities directly optimises the decision boundary we care about. Often the largest practical jump for animal ReID when labels exist; pairs naturally with DINOv2 as a feature extractor before a small embedding head.
+3. **Other dense SSL backbones.** iBOT, DINOv3 (when stable in `timm`), EVA / MAE hybrids — same use pattern as DINOv2: L2-normalised CLS or pooled tokens, then cosine. Worth ablating if you already have an embed cache pipeline; pick by validation mAP, not by pretraining narrative alone.
+4. **Specialist face / animal checkpoints.** Human face encoders (e.g. InsightFace) or dog-face–trained networks can excel when crops and pose match how they were trained; they can hurt when domain shifts (full body, profile, motion blur). Treat as a *domain-fit* choice, not a generic default.
+5. **Ensembles and test-time augmentation.** Average embeddings over flips / scales before centroiding — cheap, sometimes matches a half-step in backbone scale without new weights.
 
 ## Results (DogFaceNet, 50 known dogs × 4 shots, 60 open-set queries from 20 held-out dogs)
 
