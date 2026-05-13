@@ -97,10 +97,8 @@ def main() -> int:
     print(f"    TN (unknown rejected) = {cm['tn']:>3}/{n_unknown}")
     print(f"    FN (known rejected)   = {cm['fn']:>3}/{n_known}")
 
-    # ---- Write metrics_fold0.json -------------------------------------
-    # NB: this is the single-fold (one arbitrary reference per dog) view,
-    # named to make the contrast with cv_metrics.json explicit.
-    metrics_path = args.results / "metrics_fold0.json"
+    # ---- Write metrics.json -------------------------------------------
+    metrics_path = args.results / "metrics.json"
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     metrics_path.write_text(
         json.dumps(
