@@ -19,30 +19,9 @@
       <h2>Paddocks</h2>
     </div>
     <div id="paddocks-grid" class="card-grid">
-      <p class="loading">Loading…</p>
+      <p class="loading">Loading...</p>
     </div>
   </main>
-  <script src="app.js"></script>
-  <script>
-    async function loadPaddocks() {
-      const paddocks = await api.get('/paddocks');
-      const grid = document.getElementById('paddocks-grid');
-      if (!paddocks.length) {
-        grid.innerHTML = '<p class="empty">No paddocks found.</p>';
-        return;
-      }
-      grid.innerHTML = paddocks.map(p => `
-        <div class="card">
-          <h3>${p.name}</h3>
-          <p class="stat">${p.animal_count} / ${p.capacity} animals</p>
-          <div class="capacity-bar">
-            <div class="capacity-fill" style="width: ${Math.min(100, Math.round((p.animal_count / p.capacity) * 100))}%"></div>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    loadPaddocks();
-  </script>
+  <script type="module" src="js/pages/paddocks.js"></script>
 </body>
 </html>
