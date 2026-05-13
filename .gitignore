@@ -1,6 +1,9 @@
 _ignore/
 node_modules/
 
+# Local continuity notes for AI / future sessions (do not submit)
+handoff.md
+
 # Python
 __pycache__/
 *.py[cod]
