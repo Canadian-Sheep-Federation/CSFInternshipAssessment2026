@@ -10,10 +10,9 @@ db.exec('PRAGMA foreign_keys = ON');
 function initDb() {
   db.exec(`
     CREATE TABLE IF NOT EXISTS paddocks (
-      id           INTEGER PRIMARY KEY AUTOINCREMENT,
-      name         TEXT    NOT NULL UNIQUE,
-      capacity     INTEGER NOT NULL,
-      animal_count INTEGER NOT NULL DEFAULT 0
+      id       INTEGER PRIMARY KEY AUTOINCREMENT,
+      name     TEXT    NOT NULL UNIQUE,
+      capacity INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS animals (
@@ -44,4 +43,12 @@ function initDb() {
   `);
 }
 
-module.exports = { db, initDb };
+function migrateDb() {
+  const columns = db.prepare("PRAGMA table_info(paddocks)").all();
+  const hasAnimalCount = columns.some(c => c.name === 'animal_count');
+  if (hasAnimalCount) {
+    db.exec('ALTER TABLE paddocks DROP COLUMN animal_count');
+  }
+}
+
+module.exports = { db, initDb, migrateDb };
