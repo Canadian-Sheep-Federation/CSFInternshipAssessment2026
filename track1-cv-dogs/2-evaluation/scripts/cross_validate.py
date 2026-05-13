@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "1-prototype" / "src"))
 
 from reid.cv import Fold, leave_one_shot_out_folds, pool_known_shots, summarise  # noqa: E402
+from reid.embed import load_cached_embeddings_or_exit  # noqa: E402
 from reid.metrics import closed_set_metrics, confusion_at_threshold, open_set_metrics  # noqa: E402
 from reid.pipeline import DogReID  # noqa: E402
 
@@ -42,13 +43,6 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--embeddings", type=Path, default=DEFAULT_EMB, help="Directory of cached .npz embeddings")
     p.add_argument("--results", type=Path, default=DEFAULT_RESULTS, help="Where to write cv_metrics.json")
     return p.parse_args()
-
-
-def load_split_npz(path: Path) -> tuple[np.ndarray, list[str], list[str]]:
-    if not path.exists():
-        sys.exit(f"Missing {path}. Run scripts/embed_dataset.py first.")
-    data = np.load(path, allow_pickle=False)
-    return data["embeddings"], list(data["dog_ids"]), list(data["paths"])
 
 
 def evaluate_fold(
@@ -93,9 +87,9 @@ def evaluate_fold(
 def main() -> int:
     args = parse_args()
 
-    g_emb, g_ids, g_paths = load_split_npz(args.embeddings / "gallery.npz")
-    q_emb, q_ids, q_paths = load_split_npz(args.embeddings / "query.npz")
-    u_emb, _u_ids, _u_paths = load_split_npz(args.embeddings / "unknown.npz")
+    g_emb, g_ids, g_paths = load_cached_embeddings_or_exit(args.embeddings / "gallery.npz")
+    q_emb, q_ids, q_paths = load_cached_embeddings_or_exit(args.embeddings / "query.npz")
+    u_emb, _u_ids, _u_paths = load_cached_embeddings_or_exit(args.embeddings / "unknown.npz")
 
     pool = pool_known_shots(g_emb, g_ids, g_paths, q_emb, q_ids, q_paths)
     print(
