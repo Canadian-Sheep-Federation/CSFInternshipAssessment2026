@@ -7,8 +7,8 @@ router.get('/', (req, res) => {
   const limit = parseInt(req.query.limit) || 10;
 
   const animals = db.prepare(
-    'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
+    'SELECT * FROM animals ORDER BY id ASC LIMIT ? OFFSET ?'
+  ).all(limit, page * limit);
 
   const result = animals.map(animal => {
     const latestEvent = db.prepare(`
