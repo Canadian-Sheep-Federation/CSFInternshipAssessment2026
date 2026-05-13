@@ -12,8 +12,8 @@
     "roc_auc": 0.912,
     "pr_auc": 0.9637551962071563,
     "f1_best": 0.8980891719745222,
-    "threshold_f1_optimal": 0.6173691153526306,
-    "threshold_used": 0.6173691153526306,
+    "threshold_f1_optimal": 0.6173690557479858,
+    "threshold_used": 0.6173690557479858,
     "confusion": {
       "tp": 141,
       "fp": 23,
