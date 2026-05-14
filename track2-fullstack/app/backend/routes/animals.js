@@ -6,19 +6,32 @@ router.get('/', (req, res) => {
   const page = parseInt(req.query.page) || 0;
   const limit = parseInt(req.query.limit) || 10;
 
-  const animals = db.prepare(
-    'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
-
-  const result = animals.map(animal => {
-    const latestEvent = db.prepare(`
-      SELECT * FROM health_events
-      WHERE animal_id = ?
+  const animals = db.prepare(`
+    SELECT
+      a.*,
+      json_object(
+        'id',         h.id,
+        'event_type', h.event_type,
+        'date',       h.date,
+        'vet_name',   h.vet_name,
+        'notes',      h.notes
+      ) AS latest_health_event
+    FROM animals a
+    LEFT JOIN health_events h ON h.id = (
+      SELECT id FROM health_events
+      WHERE animal_id = a.id
       ORDER BY date DESC
       LIMIT 1
-    `).get(animal.id);
-    return { ...animal, latest_health_event: latestEvent ?? null };
-  });
+    )
+    LIMIT ? OFFSET ?
+  `).all(limit, page);
+
+  const result = animals.map(animal => ({
+    ...animal,
+    latest_health_event: animal.latest_health_event
+      ? JSON.parse(animal.latest_health_event)
+      : null,
+  }));
 
   res.json(result);
 });
