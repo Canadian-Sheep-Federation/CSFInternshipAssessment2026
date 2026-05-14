@@ -9,7 +9,7 @@ A livestock record management application for tracking animals, paddock assignme
 ## Setup
 
 ```bash
-cd backend
+cd track2-fullstack/app/backend
 npm install
 node seed.js
 npm start
@@ -17,35 +17,45 @@ npm start
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+If Windows PowerShell blocks `npm` script execution, use `npm.cmd install`, `npm.cmd test`, and `npm.cmd start` instead.
+
+Useful pages:
+
+- `http://localhost:3000/`
+- `http://localhost:3000/animals.html`
+- `http://localhost:3000/animal-detail.html?id=1` (health events and weight history)
+
+To reset the local sample data at any point, run `node seed.js` again from `track2-fullstack/app/backend/`.
+
 ## Running tests
 
 The test suite starts its own server and temporary SQLite database:
 
 ```bash
-cd backend
+cd track2-fullstack/app/backend
 npm test
 ```
 
 ## Project structure
 
-```
+```text
 app/
-├── backend/
-│   ├── server.js          # Express app entry point
-│   ├── db.js              # Database connection and schema
-│   ├── routes/
-│   │   ├── animals.js     # Animal endpoints
-│   │   └── paddocks.js    # Paddock endpoints
-│   ├── test/
-│   │   └── api.test.js    # Integration tests
-│   ├── seed.js            # Seed script (run once after install)
-│   └── package.json
-└── frontend/
-    ├── index.html         # Paddocks overview
-    ├── animals.html       # Animal list
-    ├── animal-detail.html # Animal detail and health events
-    ├── app.js             # Shared fetch utilities
-    └── styles.css
+- backend/
+  - server.js          # Express app entry point
+  - db.js              # Database connection and schema
+  - routes/
+    - animals.js       # Animal endpoints
+    - paddocks.js      # Paddock endpoints
+  - test/
+    - api.test.js      # Integration tests
+  - seed.js            # Seed script (run once after install)
+  - package.json
+- frontend/
+  - index.html         # Paddocks overview
+  - animals.html       # Animal list
+  - animal-detail.html # Animal detail, health events, and weight history
+  - app.js             # Shared fetch utilities
+  - styles.css
 ```
 
 ## API reference
@@ -62,3 +72,21 @@ app/
 | DELETE | /api/animals/:id | Delete an animal |
 | GET | /api/animals/:id/health-events | List health events |
 | POST | /api/animals/:id/health-events | Log a health event |
+| GET | /api/animals/:id/weights | List weight history ordered by date descending |
+| POST | /api/animals/:id/weights | Log a weight measurement |
+
+## Weight tracking
+
+The animal detail page includes a Weight History section that:
+
+- shows the latest recorded weight
+- lists all recorded weights for the animal
+- allows logging a new weight measurement from the browser
+
+Weight API validation rules:
+
+- `weight_kg` must be a positive number
+- `date` is required
+- requests for unknown animals return `404`
+
+SQLite database files and local backend log files are generated during development and are intentionally not tracked in git.
