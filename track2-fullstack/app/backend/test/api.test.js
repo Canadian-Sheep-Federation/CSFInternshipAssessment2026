@@ -69,6 +69,17 @@ async function post(path, body) {
   return { status: res.status, body: await res.json() };
 }
 
+async function put(path, body) {
+
+  const res = await fetch(baseUrl + path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  return { status: res.status, body: await res.json() };
+}
+
 test('GET /api/paddocks returns an array', async () => {
   const { status, body } = await get('/paddocks');
   assert.equal(status, 200);
@@ -107,4 +118,43 @@ test('POST /api/animals/:id/health-events creates an event', async () => {
   assert.equal(status, 201);
   assert.equal(body.event_type, 'checkup');
   assert.equal(body.animal_id, id);
+});
+
+test('PUT /api/animals/:id moves animal and updates paddock counts correctly', async () => {
+  const { body: paddocks } = await get('/paddocks');
+  assert.ok(paddocks.length >= 2);
+
+  const source = paddocks[0];
+  const target = paddocks[1];
+
+  const { body: animals } = await get('/animals?page=0&limit=10');
+  const animal = animals.find(a => a.paddock_id === source.id);
+
+  assert.ok(animal, 'No animal found in source paddock');
+
+  const beforeSourceCount = source.animal_count;
+  const beforeTargetCount = target.animal_count;
+  
+
+
+
+
+
+  //issue is here
+  const { status, body: updatedAnimal } = await put(`/animals/${animal.id}`, {
+    paddock_id: target.id,
+  });
+
+  assert.equal(status, 200);
+  assert.equal(updatedAnimal.paddock_id, target.id);
+
+  
+
+  const { body: updatedPaddocks } = await get('/paddocks');
+
+  const updatedSource = updatedPaddocks.find(p => p.id === source.id);
+  const updatedTarget = updatedPaddocks.find(p => p.id === target.id);
+
+  assert.equal(updatedSource.animal_count, beforeSourceCount - 1);
+  assert.equal(updatedTarget.animal_count, beforeTargetCount + 1);
 });

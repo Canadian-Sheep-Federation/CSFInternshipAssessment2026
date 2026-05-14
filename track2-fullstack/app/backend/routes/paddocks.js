@@ -9,14 +9,39 @@ router.get('/', (req, res) => {
 
 router.post('/', (req, res) => {
   const { name, capacity } = req.body;
-  if (!name || !capacity) {
+
+  //convert capacity to number for validation
+  const parsedCapacity = Number(capacity);
+
+  if (!name || !name.trim() || capacity === undefined || capacity === null || capacity === '') {
     return res.status(400).json({ error: 'name and capacity are required' });
   }
-  const result = db.prepare(
-    'INSERT INTO paddocks (name, capacity) VALUES (?, ?)'
-  ).run(name, capacity);
-  const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(paddock);
+
+  if (!Number.isInteger(parsedCapacity) || parsedCapacity < 0) {
+    return res.status(400).json({
+      error: 'capacity must be a non-negative integer'
+    });
+  }
+
+  try {
+    const result = db.prepare(
+      'INSERT INTO paddocks (name, capacity) VALUES (?, ?)'
+    ).run(name, capacity);
+
+    const paddock = db.prepare(
+      'SELECT * FROM paddocks WHERE id = ?'
+    ).get(result.lastInsertRowid);
+
+    res.status(201).json(paddock);
+
+  } catch (err) {
+    if (err.code === 'ERR_SQLITE_ERROR' && err.message.includes('UNIQUE constraint failed: paddocks.name')) {
+      return res.status(409).json({ error: 'Paddock name already exists' });
+    }
+
+    // fallback
+    res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
 router.get('/:id', (req, res) => {
