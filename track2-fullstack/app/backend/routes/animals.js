@@ -173,4 +173,17 @@ router.post('/:id/weights', (req, res) => {
   res.status(201).json(event);
 });
 
+//add weight history for an animal
+router.get('/:id/weights', (req, res) => {
+  //get animal by id
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  //get weight record from the database
+  const events = db.prepare(
+    'SELECT * FROM weights WHERE animal_id = ? ORDER BY date DESC'
+  ).all(req.params.id);
+  res.json(events);
+});
+
 module.exports = router;
