@@ -7,7 +7,7 @@ router.get('/', (req, res) => {
   const limit = parseInt(req.query.limit) || 10;
 
   const animals = db.prepare(
-    'SELECT * FROM animals ORDER BY id ASC LIMIT ? OFFSET ?'
+    'SELECT a.*, p.name AS paddock_name FROM animals a LEFT JOIN paddocks p ON a.paddock_id = p.id ORDER BY a.id ASC LIMIT ? OFFSET ?'
   ).all(limit, page * limit);
 
   const result = animals.map(animal => {
