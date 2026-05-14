@@ -121,6 +121,45 @@ def compute_precision_recall_at_threshold(labels, embeddings, threshold=0.7):
     return precision, recall
 
 
+def evaluate_open_set(image_paths, labels, embeddings, held_out_identities, threshold=0.7):
+    """
+    Open-set evaluation: held-out dogs are queried against a gallery that
+    does not contain them. The system should reject (return 'unknown') rather
+    than match them to a wrong gallery dog.
+
+    A query is correctly rejected if its max gallery score is below the threshold.
+    """
+    gallery_mask = [l not in held_out_identities for l in labels]
+    gallery_paths = [p for p, m in zip(image_paths, gallery_mask) if m]
+    gallery_labels = [l for l, m in zip(labels, gallery_mask) if m]
+    gallery_embs = [e for e, m in zip(embeddings, gallery_mask) if m]
+
+    probe_mask = [l in held_out_identities for l in labels]
+    probe_paths = [p for p, m in zip(image_paths, probe_mask) if m]
+    probe_labels = [l for l, m in zip(labels, probe_mask) if m]
+    probe_embs = [e for e, m in zip(embeddings, probe_mask) if m]
+
+    correct_rejections = 0
+    false_matches = 0
+    total = 0
+
+    for query_emb, query_label in zip(probe_embs, probe_labels):
+        if query_emb is None:
+            continue
+        scores = [float(np.dot(query_emb, g)) for g in gallery_embs if g is not None]
+        if not scores:
+            continue
+        total += 1
+        if max(scores) < threshold:
+            correct_rejections += 1
+        else:
+            false_matches += 1
+
+    rejection_rate = correct_rejections / total if total > 0 else 0
+    false_match_rate = false_matches / total if total > 0 else 0
+    return rejection_rate, false_match_rate, total, correct_rejections
+
+
 def run(data_dir, threshold=0.7):
     from pipeline import load_model
 
@@ -143,6 +182,13 @@ def run(data_dir, threshold=0.7):
     rank1, mAP, valid_queries = compute_rank1_and_map(image_paths, labels, embeddings)
     precision, recall = compute_precision_recall_at_threshold(labels, embeddings, threshold)
 
+    # Open-set evaluation — hold out 2 identities as unknowns
+    all_identities = list(set(labels))
+    held_out = all_identities[:2]
+    rejection_rate, false_match_rate, open_total, correct_rej = evaluate_open_set(
+        image_paths, labels, embeddings, held_out_identities=held_out, threshold=threshold
+    )
+
     print("\n" + "=" * 40)
     print("EVALUATION RESULTS")
     print("=" * 40)
@@ -151,6 +197,12 @@ def run(data_dir, threshold=0.7):
     print(f"mAP:                {mAP:.3f} ({mAP*100:.1f}%)")
     print(f"Precision @ {threshold}: {precision:.3f}")
     print(f"Recall @ {threshold}:    {recall:.3f}")
+    print()
+    print("OPEN-SET RECOGNITION")
+    print(f"Held-out identities: {', '.join(held_out)}")
+    print(f"Unknown queries:     {open_total}")
+    print(f"Correct rejections:  {correct_rej}/{open_total} ({rejection_rate*100:.1f}%)")
+    print(f"False matches:       {open_total - correct_rej}/{open_total} ({false_match_rate*100:.1f}%)")
     print("=" * 40)
 
     return {

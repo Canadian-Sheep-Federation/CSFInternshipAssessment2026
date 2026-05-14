@@ -165,12 +165,97 @@ def run(data_dir, n_queries=5, top_k=5, output_dir="results"):
     print(f"\nAll visualisations saved to {output_dir}/")
 
 
+def run_open_set(data_dir, held_out=None, top_k=5, threshold=0.7, output_dir="results"):
+    if held_out is None:
+        held_out = []
+    output_dir = Path(output_dir)
+    output_dir.mkdir(exist_ok=True)
+
+    print("Loading model...")
+    model, processor = load_model()
+
+    print(f"Loading gallery from {data_dir}...")
+    image_paths, labels = load_gallery(data_dir)
+    labels_map = {str(p): l for p, l in zip(image_paths, labels)}
+
+    print("Embedding gallery...")
+    embeddings = embed_gallery(image_paths, model, processor)
+    emb_map = {str(p): e for p, e in zip(image_paths, embeddings)}
+
+    # Split into known gallery and unknown probes
+    gallery_paths = [p for p, l in zip(image_paths, labels) if l not in held_out]
+    probe_paths = [p for p, l in zip(image_paths, labels) if l in held_out]
+
+    print(f"\nGenerating open-set visualisations for held-out: {held_out}...")
+
+    # One visualisation per held-out identity (first image as representative)
+    seen = set()
+    for query_path in probe_paths:
+        query_label = labels_map[str(query_path)]
+        if query_label in seen:
+            continue
+        seen.add(query_label)
+
+        query_emb = emb_map.get(str(query_path))
+        if query_emb is None:
+            continue
+
+        gallery_embs = [emb_map.get(str(p)) for p in gallery_paths]
+        ranked = rank_queries(query_emb, gallery_paths, gallery_embs)
+        max_score = ranked[0][1] if ranked else 0
+        rejected = max_score < threshold
+
+        n_cols = top_k + 1
+        fig, axes = plt.subplots(1, n_cols, figsize=(3 * n_cols, 4))
+        status = f"REJECTED (max score {max_score:.3f} < {threshold})" if rejected else f"FALSE MATCH (score {max_score:.3f})"
+        colour = "#2ecc71" if rejected else "#e74c3c"
+        fig.suptitle(f"Open-Set Query: {query_label} — {status}", fontsize=12, fontweight="bold", color=colour)
+
+        ax = axes[0]
+        try:
+            img = Image.open(query_path).convert("RGB")
+            ax.imshow(img)
+        except Exception:
+            ax.set_facecolor("#cccccc")
+        ax.set_title("Unknown Query", fontsize=10, fontweight="bold", color="grey")
+        ax.axis("off")
+        for spine in ax.spines.values():
+            spine.set_edgecolor("grey")
+            spine.set_linewidth(3)
+
+        for i, (path, score) in enumerate(ranked[:top_k]):
+            ax = axes[i + 1]
+            match_label = labels_map.get(str(path), "unknown")
+            try:
+                img = Image.open(path).convert("RGB")
+                ax.imshow(img)
+            except Exception:
+                ax.set_facecolor("#cccccc")
+            c = "#e74c3c" if score >= threshold else "#aaaaaa"
+            ax.set_title(f"#{i+1} {match_label}\n{score:.3f}", fontsize=9, color=c, fontweight="bold")
+            ax.axis("off")
+            for spine in ax.spines.values():
+                spine.set_edgecolor(c)
+                spine.set_linewidth(3)
+
+        plt.tight_layout()
+        save_path = output_dir / f"open_set_{query_label}.png"
+        plt.savefig(save_path, dpi=120, bbox_inches="tight")
+        plt.close()
+        print(f"  Saved: {save_path}")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Visualise dog ReID results")
     parser.add_argument("--data_dir", default="data/dogs", help="Dataset directory")
     parser.add_argument("--n_queries", type=int, default=5, help="Number of query examples to visualise")
     parser.add_argument("--top_k", type=int, default=5, help="Top-k matches to show per query")
     parser.add_argument("--output_dir", default="results", help="Where to save visualisations")
+    parser.add_argument("--open_set", nargs="+", default=None, help="Identities to treat as unknown for open-set visualisation")
+    parser.add_argument("--threshold", type=float, default=0.7, help="Similarity threshold for open-set rejection")
     args = parser.parse_args()
 
     run(args.data_dir, n_queries=args.n_queries, top_k=args.top_k, output_dir=args.output_dir)
+
+    if args.open_set:
+        run_open_set(args.data_dir, held_out=args.open_set, top_k=args.top_k, threshold=args.threshold, output_dir=args.output_dir)
