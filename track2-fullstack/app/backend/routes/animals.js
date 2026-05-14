@@ -63,9 +63,10 @@ router.put('/:id', (req, res) => {
   };
 
   //making the updates into transactions in case of failures
-  const updateAnimal = db.transaction(() => {
+  try {
+    db.exec('BEGIN TRANSACTION');
     if (updates.paddock_id !== animal.paddock_id) {
-      
+
     //decrement old paddock count 
     if (animal.paddock_id) {
       db.prepare(
@@ -85,18 +86,20 @@ router.put('/:id', (req, res) => {
     UPDATE animals
     SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
     WHERE id = ?
-  `).run(updates.name, 
-         updates.tag_number, 
-         updates.breed, 
-         updates.date_of_birth, 
-         updates.paddock_id, 
-         req.params.id);
-  });
-
-  updateAnimal();
+    `).run(updates.name, 
+          updates.tag_number, 
+          updates.breed, 
+          updates.date_of_birth, 
+          updates.paddock_id, 
+          req.params.id);
+    db.exec('COMMIT');
 
   const updated = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
   res.json(updated);
+  } catch (error) {
+    db.exec('ROLLBACK');
+    res.status(500).json({ error: 'Failed to update animal' });
+  }
 });
 
 router.delete('/:id', (req, res) => {
