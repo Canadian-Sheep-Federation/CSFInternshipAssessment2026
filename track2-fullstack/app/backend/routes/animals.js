@@ -143,4 +143,34 @@ router.post('/:id/health-events', (req, res) => {
   res.status(201).json(event);
 });
 
+//adding weight logging feature
+router.post('/:id/weights', (req, res) => {
+  //get animal by id
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  //read the request body
+  const { weight_kg, date, notes } = req.body;
+
+  //data validation
+  if (weight_kg === undefined || weight_kg === null || weight_kg === '' || !date) {
+    return res.status(400).json({ error: 'weight_kg and date are required' });
+  }
+
+  const parsedWeight = Number(weight_kg);
+  if (Number.isNaN(parsedWeight) || parsedWeight <= 0) {
+    return res.status(400).json({
+      error: 'weight_kg must be a positive number'
+    });
+  }
+
+  //insert into the database
+  const result = db.prepare(
+    'INSERT INTO weights (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
+  ).run(req.params.id, parsedWeight, date, notes ?? null);
+
+  const event = db.prepare('SELECT * FROM weights WHERE id = ?').get(result.lastInsertRowid);
+  res.status(201).json(event);
+});
+
 module.exports = router;
