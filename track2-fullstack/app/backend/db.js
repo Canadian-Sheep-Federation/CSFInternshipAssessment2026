@@ -33,7 +33,33 @@ function initDb() {
       date       TEXT    NOT NULL,
       vet_name   TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS weights (
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,
+      animal_id INTEGER NOT NULL REFERENCES animals(id) ON DELETE CASCADE,
+      weight_kg REAL    NOT NULL CHECK (weight_kg > 0),
+      date      TEXT    NOT NULL,
+      notes     TEXT
+    );
   `);
 }
 
-module.exports = { db, initDb };
+function withTransaction(callback) {
+  db.exec('BEGIN');
+
+  try {
+    const result = callback();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // no-op
+    }
+
+    throw error;
+  }
+}
+
+module.exports = { db, initDb, withTransaction };

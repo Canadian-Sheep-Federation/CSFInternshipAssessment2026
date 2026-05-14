@@ -17,6 +17,40 @@
   <main>
     <a href="animals.html" class="back-link">← Back to Animals</a>
     <div id="animal-detail"><p class="loading">Loading…</p></div>
+    <p id="page-error" class="error-banner" style="display:none"></p>
+    <p id="page-success" class="success-banner" style="display:none"></p>
+
+    <section id="movement-section" style="display:none">
+      <h3>Move Animal</h3>
+      <form id="move-form">
+        <label>
+          Paddock
+          <select id="move-paddock-id" name="paddock_id">
+            <option value="">Unassigned</option>
+          </select>
+        </label>
+        <button type="submit">Update Paddock</button>
+      </form>
+    </section>
+
+    <section id="weights-section" style="display:none">
+      <h3>Weight History</h3>
+      <p id="latest-weight" class="latest-weight"></p>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Weight (kg)</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+
+      <h4>Log Weight</h4>
+      <form id="weight-form">
+        <label>Weight (kg) <input type="number" name="weight_kg" step="0.1" min="0.1" required></label>
+        <label>Date <input type="date" name="date" required></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Log Weight</button>
+      </form>
+    </section>
 
     <section id="health-section" style="display:none">
       <h3>Health Events</h3>
@@ -49,6 +83,52 @@
     const params = new URLSearchParams(window.location.search);
     const animalId = params.get('id');
 
+    function formatDate(value) {
+      if (!value) return '—';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleDateString('en-AU', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+
+    function showError(message) {
+      const error = document.getElementById('page-error');
+      error.style.display = 'block';
+      error.textContent = message;
+    }
+
+    function clearError() {
+      const error = document.getElementById('page-error');
+      error.style.display = 'none';
+      error.textContent = '';
+    }
+
+    function showSuccess(message) {
+      const success = document.getElementById('page-success');
+      success.style.display = 'block';
+      success.textContent = message;
+    }
+
+    function clearSuccess() {
+      const success = document.getElementById('page-success');
+      success.style.display = 'none';
+      success.textContent = '';
+    }
+
+    async function loadMovementForm(currentPaddockId) {
+      const paddocks = await api.get('/paddocks');
+      const select = document.getElementById('move-paddock-id');
+
+      select.innerHTML = ['<option value="">Unassigned</option>']
+        .concat(paddocks.map(p => `<option value="${p.id}">${p.name}</option>`))
+        .join('');
+
+      select.value = currentPaddockId ?? '';
+    }
+
     async function load() {
       const animal = await api.get(`/animals/${animalId}`);
 
@@ -60,12 +140,39 @@
         <dl>
           <dt>Breed</dt>       <dd>${animal.breed ?? '—'}</dd>
           <dt>Date of Birth</dt><dd>${animal.date_of_birth ?? '—'}</dd>
-          <dt>Paddock</dt>     <dd>${animal.paddock_id ?? 'Unassigned'}</dd>
+          <dt>Paddock</dt>     <dd>${animal.paddock_name ? `<a href="animals.html?paddock_id=${animal.paddock_id}">${animal.paddock_name}</a>` : 'Unassigned'}</dd>
         </dl>
       `;
 
+      document.getElementById('movement-section').style.display = 'block';
+      document.getElementById('weights-section').style.display = 'block';
       document.getElementById('health-section').style.display = 'block';
+      await loadMovementForm(animal.paddock_id);
+      await loadWeights();
       await loadEvents();
+    }
+
+    async function loadWeights() {
+      const weights = await api.get(`/animals/${animalId}/weights`);
+      const tbody = document.getElementById('weights-body');
+      const latest = document.getElementById('latest-weight');
+
+      if (!weights.length) {
+        latest.textContent = 'Latest: No weight recorded yet.';
+        tbody.innerHTML = '<tr><td colspan="3" class="empty">No weights recorded.</td></tr>';
+        return;
+      }
+
+      const latestWeight = weights[0];
+      latest.textContent = `Latest: ${latestWeight.weight_kg} kg on ${formatDate(latestWeight.date)}`;
+
+      tbody.innerHTML = weights.map(w => `
+        <tr>
+          <td>${formatDate(w.date)}</td>
+          <td>${w.weight_kg}</td>
+          <td>${w.notes ?? '—'}</td>
+        </tr>
+      `).join('');
     }
 
     async function loadEvents() {
@@ -91,7 +198,35 @@
       await loadEvents();
     });
 
-    load();
+    document.getElementById('weight-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      data.weight_kg = Number(data.weight_kg);
+      await api.post(`/animals/${animalId}/weights`, data);
+      e.target.reset();
+      await loadWeights();
+    });
+
+    document.getElementById('move-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+      clearSuccess();
+
+      const paddockValue = document.getElementById('move-paddock-id').value;
+      const payload = { paddock_id: paddockValue === '' ? null : Number(paddockValue) };
+
+      try {
+        await api.put(`/animals/${animalId}`, payload);
+        showSuccess('Paddock updated successfully.');
+        await load();
+      } catch (error) {
+        showError(error.message);
+      }
+    });
+
+    load().catch(error => {
+      showError(error.message);
+    });
   </script>
 </body>
 </html>
