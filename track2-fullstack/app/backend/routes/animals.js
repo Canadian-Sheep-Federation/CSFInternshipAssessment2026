@@ -17,7 +17,16 @@ router.get('/', (req, res) => {
       ORDER BY date DESC
       LIMIT 1
     `).get(animal.id);
-    return { ...animal, latest_health_event: latestEvent ?? null };
+
+    //get latest weight record 
+
+    const latestWeight = db.prepare(`
+      SELECT * FROM weights
+      WHERE animal_id = ?
+      ORDER BY date DESC
+      LIMIT 1
+    `).get(animal.id);
+    return { ...animal, latest_health_event: latestEvent ?? null, latest_weight: latestWeight ?? null };
   });
 
   res.json(result);
