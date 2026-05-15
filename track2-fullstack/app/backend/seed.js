@@ -37,6 +37,10 @@ const insertEvent = db.prepare(
   'INSERT INTO health_events (animal_id, event_type, notes, date, vet_name) VALUES (?, ?, ?, ?, ?)'
 );
 
+const insertWeight = db.prepare(
+  'INSERT INTO weights (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
+);
+
 const types = ['vaccination', 'checkup', 'treatment'];
 const vets  = ['Dr. McGregor', 'Dr. Walsh'];
 
@@ -47,6 +51,13 @@ animalIds.slice(0, 6).forEach((animalId, i) => {
     `Routine ${types[i % 3]}`,
     `2024-${String((i % 9) + 1).padStart(2, '0')}-15`,
     vets[i % 2]
+  );
+
+  insertWeight.run(
+    animalId,
+    50 + i * 5,
+    `2024-${String((i % 9) + 1).padStart(2, '0')}-20`,
+    `Weight check ${i + 1}`
   );
 });
 
