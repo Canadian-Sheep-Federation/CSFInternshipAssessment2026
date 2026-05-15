@@ -1,6 +1,6 @@
 # FarmTracker
 
-A livestock record management application for tracking animals, paddock assignments, and health events.
+A livestock record management application for tracking animals, paddock assignments, health events, and weight history.
 
 ## Requirements
 
@@ -9,7 +9,7 @@ A livestock record management application for tracking animals, paddock assignme
 ## Setup
 
 ```bash
-cd backend
+cd app/backend
 npm install
 node seed.js
 npm start
@@ -17,16 +17,16 @@ npm start
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## Running tests
+## Running Tests
 
-The test suite starts its own server and temporary SQLite database:
+The test suite starts its own server and a temporary SQLite database — it does not touch your local `farmtracker.db`:
 
 ```bash
-cd backend
+cd app/backend
 npm test
 ```
 
-## Project structure
+## Project Structure
 
 ```
 app/
@@ -34,7 +34,7 @@ app/
 │   ├── server.js          # Express app entry point
 │   ├── db.js              # Database connection and schema
 │   ├── routes/
-│   │   ├── animals.js     # Animal endpoints
+│   │   ├── animals.js     # Animal, health-event, and weight endpoints
 │   │   └── paddocks.js    # Paddock endpoints
 │   ├── test/
 │   │   └── api.test.js    # Integration tests
@@ -42,13 +42,13 @@ app/
 │   └── package.json
 └── frontend/
     ├── index.html         # Paddocks overview
-    ├── animals.html       # Animal list
-    ├── animal-detail.html # Animal detail and health events
+    ├── animals.html       # Animal list with pagination
+    ├── animal-detail.html # Animal detail, health events, and weight history
     ├── app.js             # Shared fetch utilities
     └── styles.css
 ```
 
-## API reference
+## API Reference
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -62,3 +62,17 @@ app/
 | DELETE | /api/animals/:id | Delete an animal |
 | GET | /api/animals/:id/health-events | List health events |
 | POST | /api/animals/:id/health-events | Log a health event |
+| GET | /api/animals/:id/weights | List weight history (date descending) |
+| POST | /api/animals/:id/weights | Log a weight measurement |
+
+### Weight measurement body
+
+```json
+{
+  "weight_kg": 45.2,
+  "date": "2024-11-15",
+  "notes": "Post-shearing weigh-in"
+}
+```
+
+`weight_kg` must be a positive number. Returns 422 if missing or non-positive, 404 if the animal does not exist.
