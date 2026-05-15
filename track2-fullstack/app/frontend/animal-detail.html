@@ -44,6 +44,26 @@
         <p id="event-form-error" class="error"></p>
       </form>
     </section>
+
+    <section id="weight-section" style="display:none">
+      <h3>Weight History</h3>
+      <p id="latest-weight" class="latest-weight"></p>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Weight (kg)</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+
+      <h4>Log Weight</h4>
+      <form id="weight-form">
+        <label>Weight (kg) <input type="number" name="weight_kg" step="0.1" min="0.1" required></label>
+        <label>Date <input type="date" name="date" required></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Log Weight</button>
+        <p id="weight-form-error" class="error"></p>
+      </form>
+    </section>
   </main>
   <script src="app.js"></script>
   <script>
@@ -73,7 +93,9 @@
       `;
 
       document.getElementById('health-section').style.display = 'block';
+      document.getElementById('weight-section').style.display = 'block';
       await loadEvents();
+      await loadWeights();
     }
 
     async function loadEvents() {
@@ -90,6 +112,43 @@
           `).join('')
         : '<tr><td colspan="4" class="empty">No events recorded.</td></tr>';
     }
+
+    async function loadWeights() {
+      const weights = await api.get(`/animals/${animalId}/weights`);
+      const tbody = document.getElementById('weights-body');
+      const latestEl = document.getElementById('latest-weight');
+
+      if (weights.length) {
+        const latest = weights[0];
+        const formatted = new Date(latest.date).toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' });
+        latestEl.textContent = `Latest: ${latest.weight_kg} kg on ${formatted}`;
+        tbody.innerHTML = weights.map(w => `
+          <tr>
+            <td>${escapeHtml(w.date)}</td>
+            <td>${escapeHtml(w.weight_kg)}</td>
+            <td>${escapeHtml(w.notes) || '—'}</td>
+          </tr>
+        `).join('');
+      } else {
+        latestEl.textContent = '';
+        tbody.innerHTML = '<tr><td colspan="3" class="empty">No weight records.</td></tr>';
+      }
+    }
+
+    document.getElementById('weight-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('weight-form-error');
+      errorEl.textContent = '';
+      const raw = Object.fromEntries(new FormData(e.target));
+      const data = { ...raw, weight_kg: parseFloat(raw.weight_kg) };
+      try {
+        await api.post(`/animals/${animalId}/weights`, data);
+        e.target.reset();
+        await loadWeights();
+      } catch (err) {
+        errorEl.textContent = `Error: ${err.message}`;
+      }
+    });
 
     document.getElementById('event-form').addEventListener('submit', async (e) => {
       e.preventDefault();
