@@ -12,8 +12,7 @@ function initDb() {
     CREATE TABLE IF NOT EXISTS paddocks (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       name         TEXT    NOT NULL UNIQUE,
-      capacity     INTEGER NOT NULL,
-      animal_count INTEGER NOT NULL DEFAULT 0
+      capacity     INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS animals (
@@ -33,6 +32,14 @@ function initDb() {
       date       TEXT    NOT NULL,
       vet_name   TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS weights (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      animal_id  INTEGER NOT NULL REFERENCES animals(id) ON DELETE CASCADE,
+      weight_kg  REAL NOT NULL CHECK(weight_kg >= 0.0),
+      date       TEXT NOT NULL,
+      notes      TEXT
+    )
   `);
 }
 

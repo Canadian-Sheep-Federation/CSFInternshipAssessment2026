@@ -18,21 +18,23 @@
     <div class="page-header">
       <h2>Animals</h2>
     </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Tag</th>
-          <th>Name</th>
-          <th>Breed</th>
-          <th>Paddock</th>
-          <th>Latest Health Event</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="animals-body">
-        <tr><td colspan="6" class="loading">Loading…</td></tr>
-      </tbody>
-    </table>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Tag</th>
+            <th>Name</th>
+            <th>Breed</th>
+            <th>Paddock</th>
+            <th>Latest Health Event</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="animals-body">
+          <tr><td colspan="6" class="loading">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
     <div class="pagination">
       <button id="prev-btn" onclick="changePage(-1)" disabled>Previous</button>
       <span id="page-info">Page 1</span>
@@ -56,14 +58,14 @@
 
       tbody.innerHTML = animals.map(a => {
         const event = a.latest_health_event
-          ? `${a.latest_health_event.event_type} (${a.latest_health_event.date})`
+          ? `${a.latest_health_event.event_type} (${formatDate(a.latest_health_event.date)})`
           : '—';
         return `
           <tr>
             <td>${a.tag_number}</td>
             <td>${a.name}</td>
             <td>${a.breed ?? '—'}</td>
-            <td>${a.paddock_id ?? '—'}</td>
+            <td>${a.paddock_name ?? '—'}</td>
             <td>${event}</td>
             <td><a href="animal-detail.html?id=${a.id}">View</a></td>
           </tr>
