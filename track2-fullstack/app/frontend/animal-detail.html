@@ -43,6 +43,30 @@
         <button type="submit">Log Event</button>
       </form>
     </section>
+
+    <section id="weight-section" style="display:none">
+      <h3>Weights</h3>
+      <p id="weights-latest"></p>
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Weight (kg)</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+    
+      <h4>Log Weight</h4>
+      <form id="weights-form">
+        <label>Date <input type="date" name="date" required></label>
+        <label>Weight (kg) <input type="text" name="weight_kg" ></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Log Event</button>
+      </form>
+    </section>
+
   </main>
   <script src="app.js"></script>
   <script>
@@ -65,7 +89,9 @@
       `;
 
       document.getElementById('health-section').style.display = 'block';
+      document.getElementById('weight-section').style.display = 'block';
       await loadEvents();
+      await loadWeights();
     }
 
     async function loadEvents() {
@@ -83,6 +109,24 @@
         : '<tr><td colspan="4" class="empty">No events recorded.</td></tr>';
     }
 
+    async function loadWeights() {
+        const weights = await api.get(`/animals/${animalId}/weights`);
+        const tbody = document.getElementById('weights-body');
+        tbody.innerHTML = weights.length
+          ? weights.map(e => `
+            <tr>
+              <td>${e.date}</td>
+              <td>${e.weight_kg}</td>
+              <td>${e.notes ?? '—'}</td>
+            </tr>
+          `).join('')
+          : '<tr><td colspan="4" class="empty">No weights recorded.</td></tr>';
+
+        const weights_latest = document.getElementById('weights-latest');
+        weights_latest.innerHTML = weights.length ? 
+            `Latest: ${weights[0].weight_kg} kg on ${weights[0].date}` : '';
+      }
+
     document.getElementById('event-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const data = Object.fromEntries(new FormData(e.target));
@@ -90,6 +134,14 @@
       e.target.reset();
       await loadEvents();
     });
+
+    document.getElementById('weights-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target));
+        await api.post(`/animals/${animalId}/weights`, data);
+        e.target.reset();
+        await loadWeights();
+      });
 
     load();
   </script>

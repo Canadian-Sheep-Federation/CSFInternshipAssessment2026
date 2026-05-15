@@ -31,6 +31,10 @@ router.post('/', (req, res) => {
   }
 
   if (paddock_id) {
+    const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(paddock_id)
+    if (!paddock) {
+      return res.status(404).json({ error: 'Paddock not found' });
+    }
     db.prepare(
       'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
     ).run(paddock_id);
@@ -64,9 +68,14 @@ router.put('/:id', (req, res) => {
 
   if (updates.paddock_id !== animal.paddock_id) {
     if (updates.paddock_id) {
+      const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(updates.paddock_id);
+      if (!paddock) return res.status(404).json({ error: 'Paddock not found' });
       db.prepare(
         'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
       ).run(updates.paddock_id);
+      db.prepare(
+        'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
+      ).run(animal.paddock_id);
     }
   }
 
@@ -120,5 +129,28 @@ router.post('/:id/health-events', (req, res) => {
   const event = db.prepare('SELECT * FROM health_events WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(event);
 });
+
+router.get('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const weights = db.prepare('SELECT * FROM weights WHERE animal_id = ? ORDER BY date DESC').all(req.params.id);
+  if(!weights) return res.status(404).json({ error: "No weight records found"})
+  res.json(weights);
+})
+
+router.post('/:id/weights', (req, res) => {
+  const { weight_kg, date, notes } = req.body;
+  
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  if (!weight_kg || isNaN(weight_kg) || weight_kg <=0) {
+    return res.status(422).json({ error: 'weight_kg is required and must be positive' });
+  }
+
+  const weight = db.prepare('INSERT INTO weights (weight_kg, date, notes, animal_id) VALUES (?, ?, ?, ?)').run(weight_kg, date, notes, req.params.id);
+  res.status(201).json(weight);
+})
 
 module.exports = router;
