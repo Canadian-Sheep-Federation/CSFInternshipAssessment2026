@@ -13,9 +13,8 @@ app.use(express.static(path.join(__dirname, '../frontend')));
 app.use('/api/animals', animalsRouter);
 app.use('/api/paddocks', paddocksRouter);
 
-initDb();
-
 function start(port = PORT) {
+  initDb();
   const server = app.listen(port, () => {
     const address = server.address();
     const resolvedPort = address && typeof address === 'object' ? address.port : port;
