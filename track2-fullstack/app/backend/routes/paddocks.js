@@ -63,13 +63,41 @@ router.get('/:id', (req, res) => {
       COUNT(a.id) AS animal_count
     FROM paddocks p
     LEFT JOIN animals a ON a.paddock_id = p.id
-    GROUP BY p.id = ?
+    WHERE p.id = ?
     ORDER BY p.id ASC
 `).get(req.params.id);
   if (!paddock) return res.status(404).json({ error: 'Paddock not found' });
   res.json(paddock);
 });
 
+router.delete('/:id', (req, res) => {
+  const id = Number(req.params.id);
 
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Invalid paddock id' });
+  }
+
+  const paddock = db.prepare(
+    'SELECT * FROM paddocks WHERE id = ?'
+  ).get(id);
+
+  if (!paddock) {
+    return res.status(404).json({ error: 'Paddock not found' });
+  }
+
+  const assignedAnimals = db.prepare(
+    'SELECT COUNT(*) AS count FROM animals WHERE paddock_id = ?'
+  ).get(id);
+
+  if (assignedAnimals.count > 0) {
+    return res.status(409).json({
+      error: 'Cannot delete paddock with animals assigned'
+    });
+  }
+
+  db.prepare('DELETE FROM paddocks WHERE id = ?').run(id);
+
+  res.json({ message: 'Paddock deleted' });
+});
 
 module.exports = router;
