@@ -3,7 +3,17 @@ const router = express.Router();
 const { db } = require('../db');
 
 router.get('/', (req, res) => {
-  const paddocks = db.prepare('SELECT * FROM paddocks').all();
+  const paddocks = db.prepare(`
+    SELECT
+      p.id,
+      p.name,
+      p.capacity,
+      COUNT(a.id) AS animal_count
+    FROM paddocks p
+    LEFT JOIN animals a ON a.paddock_id = p.id
+    GROUP BY p.id
+    ORDER BY p.id ASC
+`).all();
   res.json(paddocks);
 });
 
@@ -45,9 +55,21 @@ router.post('/', (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(req.params.id);
+  const paddock = db.prepare(`
+    SELECT
+      p.id,
+      p.name,
+      p.capacity,
+      COUNT(a.id) AS animal_count
+    FROM paddocks p
+    LEFT JOIN animals a ON a.paddock_id = p.id
+    GROUP BY p.id = ?
+    ORDER BY p.id ASC
+`).get(req.params.id);
   if (!paddock) return res.status(404).json({ error: 'Paddock not found' });
   res.json(paddock);
 });
+
+
 
 module.exports = router;

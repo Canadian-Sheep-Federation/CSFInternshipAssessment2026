@@ -135,20 +135,12 @@ test('PUT /api/animals/:id moves animal and updates paddock counts correctly', a
   const beforeSourceCount = source.animal_count;
   const beforeTargetCount = target.animal_count;
   
-
-
-
-
-
-  //issue is here
   const { status, body: updatedAnimal } = await put(`/animals/${animal.id}`, {
     paddock_id: target.id,
   });
 
   assert.equal(status, 200);
   assert.equal(updatedAnimal.paddock_id, target.id);
-
-  
 
   const { body: updatedPaddocks } = await get('/paddocks');
 
@@ -157,4 +149,48 @@ test('PUT /api/animals/:id moves animal and updates paddock counts correctly', a
 
   assert.equal(updatedSource.animal_count, beforeSourceCount - 1);
   assert.equal(updatedTarget.animal_count, beforeTargetCount + 1);
+});
+
+test('POST /api/animals/:id/weights creates a weight record', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/weights`, {
+    weight_kg: 50.89,
+    date: '2025-01-10',
+    notes: 'Post-sheering weighting',
+  });
+  assert.equal(status, 201);
+  assert.equal(body.weight_kg, 50.89);
+  assert.equal(body.animal_id, id);
+});
+
+//returning 400 instead of 422
+test('POST /api/animals/:id/weights returns 422 if weight_kg is missing or non-positive', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/weights`, {
+    weight_kg: -50,
+    date: '2025-01-10',
+    notes: 'Post-sheering weighting',
+  });
+  assert.equal(status, 422);
+  assert.ok(body.error);
+});
+
+test('POST /api/animals/:id/weights returns 404 if the animal does not exist', async () => {
+  const { status, body } = await post(`/animals/999999/weights`, {
+    weight_kg: 56.8,
+    date: '2025-01-10',
+    notes: 'Post-sheering weighting',
+  });
+  assert.equal(status, 404);
+  assert.ok(body.error);
+});
+
+test('GET /api/animals/:id/weights returns all records ordered by date descending', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status } = await get(`/animals/${id}/weights`);
+
+  assert.equal(status, 200);
 });

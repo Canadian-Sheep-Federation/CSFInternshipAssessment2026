@@ -39,12 +39,6 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'name and tag_number are required' });
   }
 
-  if (paddock_id) {
-    db.prepare(
-      'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-    ).run(paddock_id);
-  }
-
   const result = db.prepare(
     'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
   ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
@@ -73,24 +67,6 @@ router.put('/:id', (req, res) => {
 
   //making the updates into transactions in case of failures
   try {
-    db.exec('BEGIN TRANSACTION');
-    if (updates.paddock_id !== animal.paddock_id) {
-
-    //decrement old paddock count 
-    if (animal.paddock_id) {
-      db.prepare(
-        'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
-      ).run(animal.paddock_id);
-    }
-
-    //increment new paddock count
-    if (updates.paddock_id) {
-      db.prepare(
-        'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-      ).run(updates.paddock_id);
-      }
-    }
-    
     db.prepare(`
     UPDATE animals
     SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
@@ -101,10 +77,10 @@ router.put('/:id', (req, res) => {
           updates.date_of_birth, 
           updates.paddock_id, 
           req.params.id);
-    db.exec('COMMIT');
 
   const updated = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
   res.json(updated);
+
   } catch (error) {
     db.exec('ROLLBACK');
     res.status(500).json({ error: 'Failed to update animal' });
@@ -114,12 +90,6 @@ router.put('/:id', (req, res) => {
 router.delete('/:id', (req, res) => {
   const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
   if (!animal) return res.status(404).json({ error: 'Animal not found' });
-
-  if (animal.paddock_id) {
-    db.prepare(
-      'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
-    ).run(animal.paddock_id);
-  }
 
   db.prepare('DELETE FROM animals WHERE id = ?').run(req.params.id);
   res.json({ message: 'deleted' });
@@ -163,12 +133,12 @@ router.post('/:id/weights', (req, res) => {
 
   //data validation
   if (weight_kg === undefined || weight_kg === null || weight_kg === '' || !date) {
-    return res.status(400).json({ error: 'weight_kg and date are required' });
+    return res.status(422).json({ error: 'weight_kg and date are required' });
   }
 
   const parsedWeight = Number(weight_kg);
   if (Number.isNaN(parsedWeight) || parsedWeight <= 0) {
-    return res.status(400).json({
+    return res.status(422).json({
       error: 'weight_kg must be a positive number'
     });
   }
