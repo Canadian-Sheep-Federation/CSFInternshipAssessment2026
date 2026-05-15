@@ -2,7 +2,7 @@
 
 Hannah Snider
 
-Hannah_Snider@Outlook.command
+[Hannah_Snider@Outlook.com](Hannah_Snider@Outlook.com)
 
 Track 2 - Fullstack
 
@@ -13,7 +13,6 @@ Next, a bug causing the number of animals in a paddock to not decrease when an a
 New tests were then added to ensure that each API endpoint has a happy path test.
 A new feature allowing the user to log the weight of an animal was added, the information of which is now displayed on the animal details pages.
 Tests for the happy path of each new API endpoint, as well as for common errors, were added.
-
 
 ## Setup
 
