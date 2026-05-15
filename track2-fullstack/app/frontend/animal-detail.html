@@ -41,6 +41,7 @@
         <label>Vet <input type="text" name="vet_name" placeholder="Optional"></label>
         <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
         <button type="submit">Log Event</button>
+        <p id="event-form-error" class="error"></p>
       </form>
     </section>
   </main>
@@ -92,10 +93,16 @@
 
     document.getElementById('event-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const errorEl = document.getElementById('event-form-error');
+      errorEl.textContent = '';
       const data = Object.fromEntries(new FormData(e.target));
-      await api.post(`/animals/${animalId}/health-events`, data);
-      e.target.reset();
-      await loadEvents();
+      try {
+        await api.post(`/animals/${animalId}/health-events`, data);
+        e.target.reset();
+        await loadEvents();
+      } catch (err) {
+        errorEl.textContent = `Error: ${err.message}`;
+      }
     });
 
     load();
