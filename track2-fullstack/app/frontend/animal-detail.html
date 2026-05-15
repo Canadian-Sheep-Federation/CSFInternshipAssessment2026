@@ -105,7 +105,12 @@
       }
     });
 
-    load();
+    if (animalId) {
+      load();
+    } else {
+      document.getElementById('animal-detail').innerHTML =
+        '<p class="empty">No animal ID specified. <a href="animals.html">← Back to Animals</a></p>';
+    }
   </script>
 </body>
 </html>
