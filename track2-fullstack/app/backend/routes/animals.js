@@ -1,124 +1,71 @@
-const express = require('express');
-const router = express.Router();
+/**
+ * routes/animals.js
+ *
+ * Layer: Routing
+ *
+ * Wires the /api/animals endpoints to their respective controllers.
+ * This file contains no logic. It maps HTTP methods and paths to handlers,
+ * wrapping each with asyncHandler so errors reach the central errorHandler.
+ *
+ * Routes mounted here:
+ *   GET    /api/animals
+ *   POST   /api/animals
+ *   GET    /api/animals/:id
+ *   PUT    /api/animals/:id
+ *   DELETE /api/animals/:id
+ *   GET    /api/animals/:id/health-events
+ *   POST   /api/animals/:id/health-events
+ *   GET    /api/animals/:id/weights
+ *   POST   /api/animals/:id/weights
+ *
+ * Mounted at: /api/animals (see server.js)
+ *
+ * Dependencies are constructed here and injected into controllers so the
+ * controllers and services remain testable without Express.
+ */
+
+const { Router } = require('express');
 const { db } = require('../db');
+const asyncHandler = require('../middleware/asyncHandler');
 
-router.get('/', (req, res) => {
-  const page = parseInt(req.query.page) || 0;
-  const limit = parseInt(req.query.limit) || 10;
+const PaddockRepository     = require('../repositories/PaddockRepository');
+const AnimalRepository      = require('../repositories/AnimalRepository');
+const HealthEventRepository = require('../repositories/HealthEventRepository');
+const WeightRepository      = require('../repositories/WeightRepository');
 
-  const animals = db.prepare(
-    'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
+const AnimalService      = require('../services/AnimalService');
+const HealthEventService = require('../services/HealthEventService');
+const WeightService      = require('../services/WeightService');
 
-  const result = animals.map(animal => {
-    const latestEvent = db.prepare(`
-      SELECT * FROM health_events
-      WHERE animal_id = ?
-      ORDER BY date DESC
-      LIMIT 1
-    `).get(animal.id);
-    return { ...animal, latest_health_event: latestEvent ?? null };
-  });
+const AnimalController      = require('../controllers/AnimalController');
+const HealthEventController = require('../controllers/HealthEventController');
+const WeightController      = require('../controllers/WeightController');
 
-  res.json(result);
-});
+const paddockRepo     = new PaddockRepository(db);
+const animalRepo      = new AnimalRepository(db);
+const healthEventRepo = new HealthEventRepository(db);
+const weightRepo      = new WeightRepository(db);
 
-router.post('/', (req, res) => {
-  const { name, tag_number, breed, date_of_birth, paddock_id } = req.body;
+const animalService      = new AnimalService(animalRepo, paddockRepo);
+const healthEventService = new HealthEventService(healthEventRepo, animalRepo);
+const weightService      = new WeightService(weightRepo, animalRepo);
 
-  if (!name || !tag_number) {
-    return res.status(400).json({ error: 'name and tag_number are required' });
-  }
+const animalController      = new AnimalController(animalService);
+const healthEventController = new HealthEventController(healthEventService);
+const weightController      = new WeightController(weightService);
 
-  if (paddock_id) {
-    db.prepare(
-      'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-    ).run(paddock_id);
-  }
+const router = Router();
 
-  const result = db.prepare(
-    'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
-  ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
+router.get('/',    asyncHandler(animalController.list));
+router.post('/',   asyncHandler(animalController.create));
+router.get('/:id', asyncHandler(animalController.findById));
+router.put('/:id', asyncHandler(animalController.update));
+router.delete('/:id', asyncHandler(animalController.delete));
 
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
-  res.json(animal);
-});
+router.get('/:id/health-events',  asyncHandler(healthEventController.list));
+router.post('/:id/health-events', asyncHandler(healthEventController.create));
 
-router.get('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  if (!animal) return res.status(404).json({ error: 'Animal not found' });
-  res.json(animal);
-});
-
-router.put('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  if (!animal) return res.status(404).json({ error: 'Animal not found' });
-
-  const updates = {
-    name:          req.body.name          ?? animal.name,
-    tag_number:    req.body.tag_number    ?? animal.tag_number,
-    breed:         req.body.breed         ?? animal.breed,
-    date_of_birth: req.body.date_of_birth ?? animal.date_of_birth,
-    paddock_id:    'paddock_id' in req.body ? req.body.paddock_id : animal.paddock_id,
-  };
-
-  if (updates.paddock_id !== animal.paddock_id) {
-    if (updates.paddock_id) {
-      db.prepare(
-        'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-      ).run(updates.paddock_id);
-    }
-  }
-
-  db.prepare(`
-    UPDATE animals
-    SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
-    WHERE id = ?
-  `).run(updates.name, updates.tag_number, updates.breed, updates.date_of_birth, updates.paddock_id, req.params.id);
-
-  const updated = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  res.json(updated);
-});
-
-router.delete('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  if (!animal) return res.status(404).json({ error: 'Animal not found' });
-
-  if (animal.paddock_id) {
-    db.prepare(
-      'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
-    ).run(animal.paddock_id);
-  }
-
-  db.prepare('DELETE FROM animals WHERE id = ?').run(req.params.id);
-  res.json({ message: 'deleted' });
-});
-
-router.get('/:id/health-events', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  if (!animal) return res.status(404).json({ error: 'Animal not found' });
-
-  const events = db.prepare(
-    'SELECT * FROM health_events WHERE animal_id = ? ORDER BY date DESC'
-  ).all(req.params.id);
-  res.json(events);
-});
-
-router.post('/:id/health-events', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  if (!animal) return res.status(404).json({ error: 'Animal not found' });
-
-  const { event_type, notes, date, vet_name } = req.body;
-  if (!event_type || !date) {
-    return res.status(400).json({ error: 'event_type and date are required' });
-  }
-
-  const result = db.prepare(
-    'INSERT INTO health_events (animal_id, event_type, notes, date, vet_name) VALUES (?, ?, ?, ?, ?)'
-  ).run(req.params.id, event_type, notes ?? null, date, vet_name ?? null);
-
-  const event = db.prepare('SELECT * FROM health_events WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(event);
-});
+router.get('/:id/weights',  asyncHandler(weightController.list));
+router.post('/:id/weights', asyncHandler(weightController.create));
 
 module.exports = router;

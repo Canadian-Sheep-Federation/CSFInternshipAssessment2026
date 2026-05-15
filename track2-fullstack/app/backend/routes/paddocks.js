@@ -1,28 +1,35 @@
-const express = require('express');
-const router = express.Router();
+/**
+ * routes/paddocks.js
+ *
+ * Layer: Routing
+ *
+ * Wires the /api/paddocks endpoints to PaddockController handlers.
+ * This file contains no logic. It is a pure Express Router that maps
+ * HTTP methods and paths to the controller, wrapping each handler with
+ * asyncHandler so errors reach the central errorHandler middleware.
+ *
+ * Mounted at: /api/paddocks (see server.js)
+ *
+ * Dependencies are constructed here and injected into the controller so the
+ * controller and service remain testable without Express.
+ */
+
+const { Router } = require('express');
 const { db } = require('../db');
+const asyncHandler = require('../middleware/asyncHandler');
 
-router.get('/', (req, res) => {
-  const paddocks = db.prepare('SELECT * FROM paddocks').all();
-  res.json(paddocks);
-});
+const PaddockRepository = require('../repositories/PaddockRepository');
+const PaddockService    = require('../services/PaddockService');
+const PaddockController = require('../controllers/PaddockController');
 
-router.post('/', (req, res) => {
-  const { name, capacity } = req.body;
-  if (!name || !capacity) {
-    return res.status(400).json({ error: 'name and capacity are required' });
-  }
-  const result = db.prepare(
-    'INSERT INTO paddocks (name, capacity) VALUES (?, ?)'
-  ).run(name, capacity);
-  const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(result.lastInsertRowid);
-  res.status(201).json(paddock);
-});
+const repo       = new PaddockRepository(db);
+const service    = new PaddockService(repo);
+const controller = new PaddockController(service);
 
-router.get('/:id', (req, res) => {
-  const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(req.params.id);
-  if (!paddock) return res.status(404).json({ error: 'Paddock not found' });
-  res.json(paddock);
-});
+const router = Router();
+
+router.get('/',    asyncHandler(controller.list));
+router.post('/',   asyncHandler(controller.create));
+router.get('/:id', asyncHandler(controller.findById));
 
 module.exports = router;
