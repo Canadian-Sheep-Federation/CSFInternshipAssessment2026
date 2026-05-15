@@ -8,7 +8,7 @@ router.get('/', (req, res) => {
 
   const animals = db.prepare(
     'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
+  ).all(limit, page*limit);
 
   const result = animals.map(animal => {
     const latestEvent = db.prepare(`
@@ -31,6 +31,10 @@ router.post('/', (req, res) => {
   }
 
   if (paddock_id) {
+    const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(paddock_id);
+    if (paddock.animal_count >= paddock.capacity){
+    return res.status(400).json({ error: 'Animal amount exceeded capacity'})
+  }
     db.prepare(
       'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
     ).run(paddock_id);
@@ -41,7 +45,7 @@ router.post('/', (req, res) => {
   ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
 
   const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
-  res.json(animal);
+  res.status(201).json(animal);
 });
 
 router.get('/:id', (req, res) => {
@@ -64,6 +68,13 @@ router.put('/:id', (req, res) => {
 
   if (updates.paddock_id !== animal.paddock_id) {
     if (updates.paddock_id) {
+      const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(updates.paddock_id);
+      if (paddock.animal_count >= paddock.capacity){
+      return res.status(400).json({ error: 'Animal amount exceeded capacity'})
+  }
+     if (animal.paddock_id){
+      db.prepare('UPDATE paddocks SET animal_count = animal_count - 1 WHERE id=?').run(animal.paddock_id);
+    }
       db.prepare(
         'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
       ).run(updates.paddock_id);
@@ -119,6 +130,40 @@ router.post('/:id/health-events', (req, res) => {
 
   const event = db.prepare('SELECT * FROM health_events WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(event);
+
+});
+
+router.get('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const events = db.prepare(
+    'SELECT * FROM animal_weights WHERE animal_id = ? ORDER BY date DESC, id DESC'
+  ).all(req.params.id);
+  res.json(events);
+
+});
+
+router.post('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const { weight_kg, notes, date } = req.body;
+
+  if (!weight_kg || !date) {
+    return res.status(422).json({ error: 'weight_kg and date are required' });
+  }
+  if (weight_kg <= 0) {
+    return res.status(422).json({ error: 'weight_kg must be a positive number' });
+  }
+
+  const result = db.prepare(
+    'INSERT INTO animal_weights(animal_id, weight_kg, date ,notes) VALUES (?, ?, ?, ?)'
+  ).run(req.params.id, weight_kg, date, notes ?? null);
+
+  const event = db.prepare('SELECT * FROM animal_weights WHERE id = ?').get(result.lastInsertRowid);
+  res.status(201).json(event);
+
 });
 
 module.exports = router;
