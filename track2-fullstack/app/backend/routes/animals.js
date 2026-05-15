@@ -24,7 +24,7 @@ router.get('/', (req, res) => {
       LIMIT 1
     )
     LIMIT ? OFFSET ?
-  `).all(limit, page);
+  `).all(limit, page * limit);
 
   const result = animals.map(animal => ({
     ...animal,
