@@ -32,23 +32,36 @@ router.post('/', (req, res) => {
   }
 
   if (paddock_id) {
-    db.prepare(
-      'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-    ).run(paddock_id);
+    const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(paddock_id);
+
+    if (!paddock) {
+      return res.status(400).json({ error: 'Paddock not found' });
+    }
+
+    if (paddock.animal_count >= paddock.capacity) {
+      return res.status(400).json({ error: 'Paddock is at full capacity' });
+    }
   }
 
-  const result = db.prepare(
-    'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
-  ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
+  try {
+    const result = db.prepare(
+      'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
+    ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
 
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
-  res.json(animal);
-});
+    if (paddock_id) {
+      db.prepare(
+        'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
+      ).run(paddock_id);
+    }
 
-router.get('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  if (!animal) return res.status(404).json({ error: 'Animal not found' });
-  res.json(animal);
+    const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
+    res.status(201).json(animal);
+  } catch (err) {
+    if (err.code === 'ERR_SQLITE_CONSTRAINT_UNIQUE') {
+      return res.status(409).json({ error: 'Animal tag_number already exists' });
+    }
+    throw err;
+  }
 });
 
 router.put('/:id', (req, res) => {
