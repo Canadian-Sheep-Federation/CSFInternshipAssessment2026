@@ -126,6 +126,8 @@ input, select, textarea {
   background: white;
 }
 input:focus, select:focus { outline: 2px solid #4a8c2a; border-color: transparent; }
+.error { color: #c0392b; font-size: 0.875rem; margin-top: 0.25rem; }
+.latest-weight { font-size: 1rem; font-weight: 600; color: #4a8c2a; margin-bottom: 0.75rem; }
 
 .loading { color: #aaa; font-size: 0.9rem; }
 .empty { color: #aaa; font-size: 0.875rem; }

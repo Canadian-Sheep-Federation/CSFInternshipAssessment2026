@@ -6,19 +6,34 @@ router.get('/', (req, res) => {
   const page = parseInt(req.query.page) || 0;
   const limit = parseInt(req.query.limit) || 10;
 
-  const animals = db.prepare(
-    'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
-
-  const result = animals.map(animal => {
-    const latestEvent = db.prepare(`
-      SELECT * FROM health_events
-      WHERE animal_id = ?
+  const animals = db.prepare(`
+    SELECT
+      a.*,
+      p.name AS paddock_name,
+      json_object(
+        'id',         h.id,
+        'event_type', h.event_type,
+        'date',       h.date,
+        'vet_name',   h.vet_name,
+        'notes',      h.notes
+      ) AS latest_health_event
+    FROM animals a
+    LEFT JOIN paddocks p ON p.id = a.paddock_id
+    LEFT JOIN health_events h ON h.id = (
+      SELECT id FROM health_events
+      WHERE animal_id = a.id
       ORDER BY date DESC
       LIMIT 1
-    `).get(animal.id);
-    return { ...animal, latest_health_event: latestEvent ?? null };
-  });
+    )
+    LIMIT ? OFFSET ?
+  `).all(limit, page * limit);
+
+  const result = animals.map(animal => ({
+    ...animal,
+    latest_health_event: animal.latest_health_event
+      ? JSON.parse(animal.latest_health_event)
+      : null,
+  }));
 
   res.json(result);
 });
@@ -41,11 +56,16 @@ router.post('/', (req, res) => {
   ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
 
   const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
-  res.json(animal);
+  res.status(201).json(animal);
 });
 
 router.get('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  const animal = db.prepare(`
+    SELECT a.*, p.name AS paddock_name
+    FROM animals a
+    LEFT JOIN paddocks p ON p.id = a.paddock_id
+    WHERE a.id = ?
+  `).get(req.params.id);
   if (!animal) return res.status(404).json({ error: 'Animal not found' });
   res.json(animal);
 });
@@ -62,19 +82,26 @@ router.put('/:id', (req, res) => {
     paddock_id:    'paddock_id' in req.body ? req.body.paddock_id : animal.paddock_id,
   };
 
-  if (updates.paddock_id !== animal.paddock_id) {
-    if (updates.paddock_id) {
-      db.prepare(
-        'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-      ).run(updates.paddock_id);
+  db.transaction(() => {
+    if (updates.paddock_id !== animal.paddock_id) {
+      if (animal.paddock_id) {
+        db.prepare(
+          'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
+        ).run(animal.paddock_id);
+      }
+      if (updates.paddock_id) {
+        db.prepare(
+          'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
+        ).run(updates.paddock_id);
+      }
     }
-  }
 
-  db.prepare(`
-    UPDATE animals
-    SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
-    WHERE id = ?
-  `).run(updates.name, updates.tag_number, updates.breed, updates.date_of_birth, updates.paddock_id, req.params.id);
+    db.prepare(`
+      UPDATE animals
+      SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
+      WHERE id = ?
+    `).run(updates.name, updates.tag_number, updates.breed, updates.date_of_birth, updates.paddock_id, req.params.id);
+  })();
 
   const updated = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
   res.json(updated);

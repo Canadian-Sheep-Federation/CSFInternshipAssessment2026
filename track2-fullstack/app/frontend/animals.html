@@ -45,8 +45,14 @@
     const LIMIT = 5;
 
     async function loadAnimals() {
-      const animals = await api.get(`/animals?page=${currentPage}&limit=${LIMIT}`);
       const tbody = document.getElementById('animals-body');
+      let animals;
+      try {
+        animals = await api.get(`/animals?page=${currentPage}&limit=${LIMIT}`);
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">Failed to load animals: ${escapeHtml(err.message)}</td></tr>`;
+        return;
+      }
 
       if (!animals.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="empty">No animals found.</td></tr>';
@@ -56,16 +62,16 @@
 
       tbody.innerHTML = animals.map(a => {
         const event = a.latest_health_event
-          ? `${a.latest_health_event.event_type} (${a.latest_health_event.date})`
+          ? `${escapeHtml(a.latest_health_event.event_type)} (${escapeHtml(a.latest_health_event.date)})`
           : '—';
         return `
           <tr>
-            <td>${a.tag_number}</td>
-            <td>${a.name}</td>
-            <td>${a.breed ?? '—'}</td>
-            <td>${a.paddock_id ?? '—'}</td>
+            <td>${escapeHtml(a.tag_number)}</td>
+            <td>${escapeHtml(a.name)}</td>
+            <td>${escapeHtml(a.breed) || '—'}</td>
+            <td>${escapeHtml(a.paddock_name) || '—'}</td>
             <td>${event}</td>
-            <td><a href="animal-detail.html?id=${a.id}">View</a></td>
+            <td><a href="animal-detail.html?id=${escapeHtml(a.id)}">View</a></td>
           </tr>
         `;
       }).join('');
