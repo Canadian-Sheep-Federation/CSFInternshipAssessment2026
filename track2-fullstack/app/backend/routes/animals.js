@@ -39,12 +39,24 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'name and tag_number are required' });
   }
 
-  const result = db.prepare(
-    'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
-  ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
+  try {
+    const result = db.prepare(
+      'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
+    ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
 
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
-  res.json(animal);
+    const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
+    return res.status(200).json(animal);
+
+  } catch (err) {
+    if (
+      err.code === 'ERR_SQLITE_ERROR' &&
+      err.message.includes('UNIQUE constraint failed: animals.tag_number')
+    ) {
+      return res.status(409).json({ error: 'Tag number already exists' });
+    }
+
+    return res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
 router.get('/:id', (req, res) => {
