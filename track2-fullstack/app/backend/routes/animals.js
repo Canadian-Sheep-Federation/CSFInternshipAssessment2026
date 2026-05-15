@@ -62,22 +62,35 @@ router.put('/:id', (req, res) => {
     paddock_id:    'paddock_id' in req.body ? req.body.paddock_id : animal.paddock_id,
   };
 
-  if (updates.paddock_id !== animal.paddock_id) {
-    if (updates.paddock_id) {
-      db.prepare(
-        'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-      ).run(updates.paddock_id);
+  // Create a transaction to ensure all database writes succeed or fail together
+  const updateAnimalTx = db.transaction((id, oldPaddock, newPaddock, data) => {
+    // 1. Handle Paddock Transfers safely
+    if (newPaddock !== oldPaddock) {
+      if (oldPaddock) {
+        db.prepare('UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?').run(oldPaddock);
+      }
+      if (newPaddock) {
+        db.prepare('UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?').run(newPaddock);
+      }
     }
+
+    // 2. Update the actual animal record
+    db.prepare(`
+      UPDATE animals
+      SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
+      WHERE id = ?
+    `).run(data.name, data.tag_number, data.breed, data.date_of_birth, data.paddock_id, id);
+  });
+
+  // Execute the transaction
+  try {
+    updateAnimalTx(req.params.id, animal.paddock_id, updates.paddock_id, updates);
+    const updated = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+    res.json(updated);
+  } catch (error) {
+    // If the tag_number isn't unique, or another DB error happens, the transaction rolls back cleanly
+    res.status(400).json({ error: 'Failed to update animal. Ensure tag_number is unique.' });
   }
-
-  db.prepare(`
-    UPDATE animals
-    SET name = ?, tag_number = ?, breed = ?, date_of_birth = ?, paddock_id = ?
-    WHERE id = ?
-  `).run(updates.name, updates.tag_number, updates.breed, updates.date_of_birth, updates.paddock_id, req.params.id);
-
-  const updated = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
-  res.json(updated);
 });
 
 router.delete('/:id', (req, res) => {
@@ -121,4 +134,41 @@ router.post('/:id/health-events', (req, res) => {
   res.status(201).json(event);
 });
 
+// --- WEIGHT TRACKING ROUTES ---
+
+router.get('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const weights = db.prepare(
+    'SELECT * FROM weight_records WHERE animal_id = ? ORDER BY date DESC'
+  ).all(req.params.id);
+  
+  res.json(weights);
+});
+
+router.post('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const { weight_kg, date, notes } = req.body;
+
+  // 1. Basic validation
+  if (!weight_kg || !date) {
+    return res.status(400).json({ error: 'weight_kg and date are required' });
+  }
+
+  // 2. Business logic validation (Catching it before the DB throws an error)
+  if (parseFloat(weight_kg) <= 0) {
+    return res.status(400).json({ error: 'Weight must be a positive number' });
+  }
+
+  // 3. Insert and return
+  const result = db.prepare(
+    'INSERT INTO weight_records (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
+  ).run(req.params.id, weight_kg, date, notes ?? null);
+
+  const newWeight = db.prepare('SELECT * FROM weight_records WHERE id = ?').get(result.lastInsertRowid);
+  res.status(201).json(newWeight);
+});
 module.exports = router;
