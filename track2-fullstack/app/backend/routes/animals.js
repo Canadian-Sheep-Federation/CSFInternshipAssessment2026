@@ -65,6 +65,24 @@ router.put('/:id', (req, res) => {
 
   if (updates.paddock_id !== animal.paddock_id) {
     if (updates.paddock_id) {
+      const newPaddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(updates.paddock_id);
+
+      if (!newPaddock) {
+        return res.status(400).json({ error: 'Paddock not found' });
+      }
+
+      if (newPaddock.animal_count >= newPaddock.capacity) {
+        return res.status(400).json({ error: 'Paddock is at full capacity' });
+      }
+    }
+
+    if (animal.paddock_id) {
+      db.prepare(
+        'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
+      ).run(animal.paddock_id);
+    }
+
+    if (updates.paddock_id) {
       db.prepare(
         'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
       ).run(updates.paddock_id);
