@@ -3,12 +3,13 @@ const router = express.Router();
 const { db } = require('../db');
 
 router.get('/', (req, res) => {
-  const page = parseInt(req.query.page) || 0;
-  const limit = parseInt(req.query.limit) || 10;
+  const page = Math.max(parseInt(req.query.page) || 0, 0);
+  const limit = Math.max(parseInt(req.query.limit) || 10, 1);
+  const offset = page * limit;
 
   const animals = db.prepare(
     'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
+  ).all(limit, offset);
 
   const result = animals.map(animal => {
     const latestEvent = db.prepare(`
@@ -31,17 +32,36 @@ router.post('/', (req, res) => {
   }
 
   if (paddock_id) {
-    db.prepare(
-      'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
-    ).run(paddock_id);
+    const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(paddock_id);
+
+    if (!paddock) {
+      return res.status(400).json({ error: 'Paddock not found' });
+    }
+
+    if (paddock.animal_count >= paddock.capacity) {
+      return res.status(400).json({ error: 'Paddock is at full capacity' });
+    }
   }
 
-  const result = db.prepare(
-    'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
-  ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
+  try {
+    const result = db.prepare(
+      'INSERT INTO animals (name, tag_number, breed, date_of_birth, paddock_id) VALUES (?, ?, ?, ?, ?)'
+    ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
 
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
-  res.json(animal);
+    if (paddock_id) {
+      db.prepare(
+        'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
+      ).run(paddock_id);
+    }
+
+    const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
+    res.status(201).json(animal);
+  } catch (err) {
+    if (err.code === 'ERR_SQLITE_CONSTRAINT_UNIQUE') {
+      return res.status(409).json({ error: 'Animal tag_number already exists' });
+    }
+    throw err;
+  }
 });
 
 router.get('/:id', (req, res) => {
@@ -63,6 +83,24 @@ router.put('/:id', (req, res) => {
   };
 
   if (updates.paddock_id !== animal.paddock_id) {
+    if (updates.paddock_id) {
+      const newPaddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(updates.paddock_id);
+
+      if (!newPaddock) {
+        return res.status(400).json({ error: 'Paddock not found' });
+      }
+
+      if (newPaddock.animal_count >= newPaddock.capacity) {
+        return res.status(400).json({ error: 'Paddock is at full capacity' });
+      }
+    }
+
+    if (animal.paddock_id) {
+      db.prepare(
+        'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
+      ).run(animal.paddock_id);
+    }
+
     if (updates.paddock_id) {
       db.prepare(
         'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
@@ -119,6 +157,40 @@ router.post('/:id/health-events', (req, res) => {
 
   const event = db.prepare('SELECT * FROM health_events WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(event);
+});
+
+router.get('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const weights = db.prepare(
+    'SELECT * FROM weights WHERE animal_id = ? ORDER BY date DESC'
+  ).all(req.params.id);
+
+  res.json(weights);
+});
+
+router.post('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const { weight_kg, date, notes } = req.body;
+  const parsedWeight = Number(weight_kg);
+
+  if (!Number.isFinite(parsedWeight) || parsedWeight <= 0) {
+    return res.status(422).json({ error: 'weight_kg must be a positive number' });
+  }
+
+  if (!date) {
+    return res.status(422).json({ error: 'date is required' });
+  }
+
+  const result = db.prepare(
+    'INSERT INTO weights (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
+  ).run(req.params.id, parsedWeight, date, notes ?? null);
+
+  const weight = db.prepare('SELECT * FROM weights WHERE id = ?').get(result.lastInsertRowid);
+  res.status(201).json(weight);
 });
 
 module.exports = router;
