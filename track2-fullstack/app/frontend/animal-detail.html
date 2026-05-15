@@ -50,7 +50,14 @@
     const animalId = params.get('id');
 
     async function load() {
-      const animal = await api.get(`/animals/${animalId}`);
+      let animal;
+      try {
+        animal = await api.get(`/animals/${animalId}`);
+      } catch (err) {
+        document.getElementById('animal-detail').innerHTML =
+          `<p class="empty">Failed to load animal: ${escapeHtml(err.message)}</p>`;
+        return;
+      }
 
       document.title = `${escapeHtml(animal.name)} — FarmTracker`;
       document.getElementById('animal-detail').innerHTML = `
