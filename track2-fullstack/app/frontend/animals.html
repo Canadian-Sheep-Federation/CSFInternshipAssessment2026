@@ -26,6 +26,7 @@
           <th>Breed</th>
           <th>Paddock</th>
           <th>Latest Health Event</th>
+          <th>Latest Weight Measure</th>
           <th></th>
         </tr>
       </thead>
@@ -58,13 +59,17 @@
         const event = a.latest_health_event
           ? `${a.latest_health_event.event_type} (${a.latest_health_event.date})`
           : '—';
+            const weight = a.latest_weight
+          ? `${a.latest_weight.weight_kg} kg (${a.latest_weight.date})`
+          : '—';
         return `
           <tr>
             <td>${a.tag_number}</td>
             <td>${a.name}</td>
             <td>${a.breed ?? '—'}</td>
-            <td>${a.paddock_id ?? '—'}</td>
+            <td>${a.paddock_name ?? 'Unassigned'}</td>
             <td>${event}</td>
+            <td>${weight}</td>
             <td><a href="animal-detail.html?id=${a.id}">View</a></td>
           </tr>
         `;

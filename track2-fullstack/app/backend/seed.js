@@ -4,7 +4,7 @@ initDb();
 
 db.exec('DELETE FROM health_events; DELETE FROM animals; DELETE FROM paddocks;');
 
-const insertPaddock = db.prepare('INSERT INTO paddocks (name, capacity, animal_count) VALUES (?, ?, 0)');
+const insertPaddock = db.prepare('INSERT INTO paddocks (name, capacity) VALUES (?, ?)');
 const northId = insertPaddock.run('North Paddock', 50).lastInsertRowid;
 const southId = insertPaddock.run('South Paddock', 30).lastInsertRowid;
 const eastId  = insertPaddock.run('East Paddock',  40).lastInsertRowid;
@@ -29,16 +29,16 @@ const animalsData = [
   ['Gwen',  'TAG-012', 'Merino',  '2022-02-07', eastId],
 ];
 
-const updateCount = db.prepare('UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?');
-
 const animalIds = animalsData.map(([name, tag, breed, dob, paddockId]) => {
-  const id = insertAnimal.run(name, tag, breed, dob, paddockId).lastInsertRowid;
-  updateCount.run(paddockId);
-  return id;
+  return insertAnimal.run(name, tag, breed, dob, paddockId).lastInsertRowid;
 });
 
 const insertEvent = db.prepare(
   'INSERT INTO health_events (animal_id, event_type, notes, date, vet_name) VALUES (?, ?, ?, ?, ?)'
+);
+
+const insertWeight = db.prepare(
+  'INSERT INTO weights (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
 );
 
 const types = ['vaccination', 'checkup', 'treatment'];
@@ -51,6 +51,13 @@ animalIds.slice(0, 6).forEach((animalId, i) => {
     `Routine ${types[i % 3]}`,
     `2024-${String((i % 9) + 1).padStart(2, '0')}-15`,
     vets[i % 2]
+  );
+
+  insertWeight.run(
+    animalId,
+    50 + i * 5,
+    `2024-${String((i % 9) + 1).padStart(2, '0')}-20`,
+    `Weight check ${i + 1}`
   );
 });
 

@@ -129,3 +129,44 @@ input:focus, select:focus { outline: 2px solid #4a8c2a; border-color: transparen
 
 .loading { color: #aaa; font-size: 0.9rem; }
 .empty { color: #aaa; font-size: 0.875rem; }
+
+/* For modals */
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-content {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 12px;
+  max-width: 420px;
+  width: 100%;
+}
+
+.modal-content form {
+  display: grid;
+  gap: 1rem;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.hidden {
+  display: none;
+}
