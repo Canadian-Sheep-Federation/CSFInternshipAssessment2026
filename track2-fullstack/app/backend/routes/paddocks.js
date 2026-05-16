@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
 
+function isValidId(id) {
+  return Number.isInteger(Number(id)) && Number(id) > 0;
+}
+
 router.get('/', (req, res) => {
   const paddocks = db.prepare('SELECT * FROM paddocks').all();
   res.json(paddocks);
