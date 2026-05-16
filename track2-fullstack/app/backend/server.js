@@ -13,7 +13,12 @@ app.use(express.static(path.join(__dirname, '../frontend')));
 app.use('/api/animals', animalsRouter);
 app.use('/api/paddocks', paddocksRouter);
 
-initDb();
+try {
+  initDb();
+  console.log("Database initialized successfully");
+} catch (err) {
+  console.error("Database failed to initialize:", err);
+}
 
 function start(port = PORT) {
   const server = app.listen(port, () => {
