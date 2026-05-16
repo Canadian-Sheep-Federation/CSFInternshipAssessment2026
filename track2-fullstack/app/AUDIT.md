@@ -1,0 +1,6 @@
+Generally, the structure is clean and easy to follow with how everything is separated, however there are a couple issues.
+To start, there doesn't appear to be any global error-handling middleware, so if something inside of a route goes wrong, we could end up with inconsistent or inproper handling. 
+The initDb() function also runs when the server starts, but it lacks error handling as well, which could cause unexpected issues if the database connection fails. 
+While logging is present, the amount is rather minimal, not giving much insight on what the server is doing, so tracing problems were something to break would be harder than it needs to be. 
+Following that, there doesn't seem to be any clear input validation layer, so there is a risk that invalid data could be passed. 
+To fix these things, I would first implement proper error-handling middleware, as that effects every route and, to me, raises the most concerns. Afterwards, I would deal with how the database is initialised so failures could be handled properly, and finally, I would add more logging and validation for easier debugging.
