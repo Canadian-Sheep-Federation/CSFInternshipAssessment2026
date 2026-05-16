@@ -1,6 +1,6 @@
 const express = require('express');
 const path = require('path');
-const { initDb } = require('./db');
+const { initDb, migrateDb } = require('./db');
 const animalsRouter = require('./routes/animals');
 const paddocksRouter = require('./routes/paddocks');
 
@@ -14,6 +14,7 @@ app.use('/api/animals', animalsRouter);
 app.use('/api/paddocks', paddocksRouter);
 
 initDb();
+migrateDb();
 
 function start(port = PORT) {
   const server = app.listen(port, () => {
@@ -23,6 +24,13 @@ function start(port = PORT) {
   });
   return server;
 }
+
+// Global error handler — catches any uncaught synchronous throws from routes
+// and ensures the response is always JSON, never an HTML error page.
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error' });
+});
 
 if (require.main === module) {
   start();
