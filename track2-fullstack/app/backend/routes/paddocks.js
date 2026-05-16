@@ -24,9 +24,19 @@ router.post('/', (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const paddock = db.prepare('SELECT * FROM paddocks WHERE id = ?').get(req.params.id);
-  if (!paddock) return res.status(404).json({ error: 'Paddock not found' });
-  res.json(paddock);
+  if (!isValidId(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid ID' });
+  }
+
+  const animal = db.prepare(
+    'SELECT * FROM animals WHERE id = ?'
+  ).get(req.params.id);
+
+  if (!animal) {
+    return res.status(404).json({ error: 'Animal not found' });
+  }
+
+  res.json(animal);
 });
 
 module.exports = router;
