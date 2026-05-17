@@ -285,3 +285,16 @@ test('DELETE /api/animals/:id deletes the animal and updates paddock count', asy
   const southAfter = updatedPaddocks.find(p => p.name === 'South Paddock');
   assert.equal(southAfter.animal_count, southCountBefore, 'paddock count should be decremented after deletion');
 });
+
+test('POST /api/paddocks returns 400 for negative capacity', async () => {
+  const { status, body } = await post('/paddocks', { name: 'Negative Paddock', capacity: -5 });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'capacity must be a non-negative number');
+});
+
+test('POST /api/paddocks allows capacity of 0', async () => {
+  const { status, body } = await post('/paddocks', { name: 'Zero Paddock', capacity: 0 });
+  assert.equal(status, 201);
+  assert.equal(body.name, 'Zero Paddock');
+  assert.equal(body.capacity, 0);
+});
