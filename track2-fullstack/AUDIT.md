@@ -45,6 +45,8 @@
 
 19. No authentication or authorization middleware. Anyone can access any API route and modify data.
 
+20. Lack of eperation of concerns in backend API. (Architecutral change)
+
 
 ## What would you fix first, and why?
 
