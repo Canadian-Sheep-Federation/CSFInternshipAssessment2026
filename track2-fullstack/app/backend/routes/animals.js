@@ -8,7 +8,7 @@ router.get('/', (req, res) => {
 
   const animals = db.prepare(
     'SELECT * FROM animals LIMIT ? OFFSET ?'
-  ).all(limit, page);
+  ).all(limit, page * limit);  // Proper pagination with LIMIT and OFFSET
 
   const result = animals.map(animal => {
     const latestEvent = db.prepare(`
@@ -41,7 +41,7 @@ router.post('/', (req, res) => {
   ).run(name, tag_number, breed ?? null, date_of_birth ?? null, paddock_id ?? null);
 
   const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
-  res.json(animal);
+    res.status(201).json(animal);
 });
 
 router.get('/:id', (req, res) => {
@@ -63,6 +63,13 @@ router.put('/:id', (req, res) => {
   };
 
   if (updates.paddock_id !== animal.paddock_id) {
+    // If the paddock assignment is changing, update the animal counts in the old and new paddocks
+    if (animal.paddock_id) {
+      db.prepare(
+        'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
+      ).run(animal.paddock_id);
+    }
+    // If the new paddock_id is not null, increment the count for the new paddock
     if (updates.paddock_id) {
       db.prepare(
         'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
@@ -86,7 +93,7 @@ router.delete('/:id', (req, res) => {
 
   if (animal.paddock_id) {
     db.prepare(
-      'UPDATE paddocks SET animal_count = animal_count - 1 WHERE id = ?'
+      'UPDATE paddocks SET animal_count = MAX(0, animal_count - 1) WHERE id = ?' // Ensure count doesn't go negative
     ).run(animal.paddock_id);
   }
 
@@ -119,6 +126,38 @@ router.post('/:id/health-events', (req, res) => {
 
   const event = db.prepare('SELECT * FROM health_events WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(event);
+});
+
+// New endpoints for getting animal weights entries
+router.get('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const weights = db.prepare(
+    'SELECT * FROM weights WHERE animal_id = ? ORDER BY date DESC'
+  ).all(req.params.id);
+  res.json(weights);
+});
+
+// New endpoint for adding an animal weight entry
+router.post('/:id/weights', (req, res) => {
+  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+
+  const { weight_kg, date, notes } = req.body;
+  if (weight_kg == null || typeof weight_kg !== 'number' || weight_kg <= 0) {
+    return res.status(422).json({ error: 'weight_kg must be a positive number' });
+  }
+  if (!date) {
+    return res.status(422).json({ error: 'date is required' });
+  }
+
+  const result = db.prepare(
+    'INSERT INTO weights (animal_id, weight_kg, date, notes) VALUES (?, ?, ?, ?)'
+  ).run(req.params.id, weight_kg, date, notes ?? null);
+
+  const weight = db.prepare('SELECT * FROM weights WHERE id = ?').get(result.lastInsertRowid);
+  res.status(201).json(weight);
 });
 
 module.exports = router;
