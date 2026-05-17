@@ -50,6 +50,11 @@
     const animalId = params.get('id');
 
     async function load() {
+      if (!animalId) {
+        document.getElementById('animal-detail').innerHTML = '<p class="error">No animal ID provided.</p>';
+        return;
+      }
+
       const animal = await api.get(`/animals/${animalId}`);
 
       document.title = `${animal.name} — FarmTracker`;
