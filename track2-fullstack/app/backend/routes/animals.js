@@ -213,4 +213,42 @@ router.get('/:id/weights', (req, res) => {
   res.json(weights);
 });
 
+router.post('/:id/weights', (req, res) => {
+  if (!isValidId(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid ID' });
+  }
+
+  const animal = db.prepare(
+    'SELECT * FROM animals WHERE id = ?'
+  ).get(req.params.id);
+
+  if (!animal) {
+    return res.status(404).json({ error: 'Animal not found' });
+  }
+
+  const { weight_kg, date, notes } = req.body;
+
+  if (typeof weight_kg !== 'number' || weight_kg <= 0 || !date || isNaN(Date.parse(date))) {
+    return res.status(422).json({
+      error: 'Valid weight_kg and date are required'
+    });
+  }
+
+  const result = db.prepare(
+    `INSERT INTO weights (animal_id, weight_kg, date, notes)
+     VALUES (?, ?, ?, ?)`
+  ).run(
+    req.params.id,
+    weight_kg,
+    date,
+    notes ?? null
+  );
+
+  const weight = db.prepare(
+    'SELECT * FROM weights WHERE id = ?'
+  ).get(result.lastInsertRowid);
+
+  res.status(201).json(weight);
+});
+
 module.exports = router;
