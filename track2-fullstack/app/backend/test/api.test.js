@@ -108,3 +108,50 @@ test('POST /api/animals/:id/health-events creates an event', async () => {
   assert.equal(body.event_type, 'checkup');
   assert.equal(body.animal_id, id);
 });
+
+async function put(path, body) {
+  const res = await fetch(baseUrl + path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+test('PUT /api/animals/:id updates animal fields', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await put(`/animals/${id}`, { name: 'Updated Name' });
+  assert.equal(status, 200);
+  assert.equal(body.id, id);
+  assert.equal(body.name, 'Updated Name');
+});
+
+test('PUT /api/animals/:id returns 404 for unknown id', async () => {
+  const { status } = await put('/animals/999999', { name: 'Ghost' });
+  assert.equal(status, 404);
+});
+
+test('PUT /api/animals/:id moving paddock updates both paddock counts', async () => {
+  // Get both paddocks
+  const { body: paddocks } = await get('/paddocks');
+  const north = paddocks.find(p => p.name === 'North Paddock');
+  const south = paddocks.find(p => p.name === 'South Paddock');
+
+  // Get Bella (she starts in North Paddock)
+  const { body: animals } = await get('/animals?page=0&limit=5');
+  const bella = animals.find(a => a.tag_number === 'TAG-001');
+
+  const northCountBefore = north.animal_count;
+  const southCountBefore = south.animal_count;
+
+  // Move Bella from North to South
+  await put(`/animals/${bella.id}`, { paddock_id: south.id });
+
+  const { body: updatedPaddocks } = await get('/paddocks');
+  const northAfter = updatedPaddocks.find(p => p.name === 'North Paddock');
+  const southAfter = updatedPaddocks.find(p => p.name === 'South Paddock');
+
+  assert.equal(northAfter.animal_count, northCountBefore - 1, 'old paddock should be decremented');
+  assert.equal(southAfter.animal_count, southCountBefore + 1, 'new paddock should be incremented');
+});
