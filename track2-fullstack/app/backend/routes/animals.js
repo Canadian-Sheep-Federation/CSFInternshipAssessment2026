@@ -177,8 +177,10 @@ router.post('/:id/health-events', (req, res) => {
   }
 
   const { event_type, notes, date, vet_name } = req.body;
-  if (!event_type || !date) {
-    return res.status(400).json({ error: 'event_type and date are required' });
+
+  if (
+    typeof event_type !== 'string' || !event_type.trim() || isNaN(Date.parse(date))) {
+    return res.status(400).json({error: 'Valid event_type and date are required'});
   }
 
   const result = db.prepare(
