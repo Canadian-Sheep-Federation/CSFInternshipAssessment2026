@@ -33,6 +33,14 @@ function initDb() {
       date       TEXT    NOT NULL,
       vet_name   TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS weights (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      animal_id  INTEGER NOT NULL,
+      weight_kg          REAL NOT NULL,
+      date       TEXT    NOT NULL,
+      notes      TEXT,   FOREIGN KEY (animal_id) REFERENCES animals(id)
+    );
   `);
 }
 
