@@ -15,7 +15,7 @@ router.get('/', (req, res) => {
       error: 'page must be >= 0 and limit must be > 0'
     });
   }
-  
+
   const animals = db.prepare(
     'SELECT * FROM animals LIMIT ? OFFSET ?'
   ).all(limit, page);
@@ -36,8 +36,20 @@ router.get('/', (req, res) => {
 router.post('/', (req, res) => {
   const { name, tag_number, breed, date_of_birth, paddock_id } = req.body;
 
-  if (!name || !tag_number) {
+  if (typeof name !== 'string' || typeof tag_number !== 'string' || !name.trim() || !tag_number.trim()) {
     return res.status(400).json({ error: 'name and tag_number are required' });
+  }
+
+    if (paddock_id) {
+    const paddock = db.prepare(
+      'SELECT * FROM paddocks WHERE id = ?'
+    ).get(paddock_id);
+
+    if (!paddock) {
+      return res.status(400).json({
+        error: 'Invalid paddock_id'
+      });
+    }
   }
 
   if (paddock_id) {
