@@ -1,5 +1,15 @@
 const API_BASE = '/api';
 
+function esc(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const api = {
   async get(path) {
     const res = await fetch(API_BASE + path);

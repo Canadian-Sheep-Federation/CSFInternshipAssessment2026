@@ -71,16 +71,15 @@
       }
 
       tbody.innerHTML = animals.map(a => {
-        const event = a.latest_health_event
-          ? `${a.latest_health_event.event_type} (${a.latest_health_event.date})`
-          : '—';
+        const latest = a.latest_health_event;
+        const eventText = latest ? `${esc(latest.date)}: ${esc(latest.event_type)}` : 'None';
         return `
           <tr>
-            <td>${a.tag_number}</td>
-            <td>${a.name}</td>
-            <td>${a.breed ?? '—'}</td>
-            <td>${a.paddock_name ?? '—'}</td>
-            <td>${event}</td>
+            <td><span class="tag">${esc(a.tag_number)}</span></td>
+            <td><strong>${esc(a.name)}</strong></td>
+            <td>${esc(a.breed ?? '—')}</td>
+            <td>${esc(a.paddock_name ?? '—')}</td>
+            <td>${eventText}</td>
             <td><a href="animal-detail.html?id=${a.id}">View</a></td>
           </tr>
         `;
@@ -99,7 +98,7 @@
     async function loadPaddocks() {
       const paddocks = await api.get('/paddocks');
       const select = document.getElementById('paddock-select');
-      const options = paddocks.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      const options = paddocks.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
       select.innerHTML = '<option value="">Unassigned</option>' + options;
     }
 
