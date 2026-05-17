@@ -155,3 +155,12 @@ test('PUT /api/animals/:id moving paddock updates both paddock counts', async ()
   assert.equal(northAfter.animal_count, northCountBefore - 1, 'old paddock should be decremented');
   assert.equal(southAfter.animal_count, southCountBefore + 1, 'new paddock should be incremented');
 });
+
+test('GET /api/animals returns paddock_name instead of raw paddock_id', async () => {
+  const { status, body } = await get('/animals?page=0&limit=5');
+  assert.equal(status, 200);
+  const bella = body.find(a => a.tag_number === 'TAG-001');
+  assert.ok(bella, 'Bella should be in the response');
+  assert.ok('paddock_name' in bella, 'paddock_name field should be present');
+  assert.equal(bella.paddock_name, 'South Paddock', 'paddock_name should match the current paddock name (moved in previous test)');
+});

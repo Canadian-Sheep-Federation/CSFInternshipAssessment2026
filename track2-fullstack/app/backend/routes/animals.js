@@ -7,7 +7,10 @@ router.get('/', (req, res) => {
   const limit = parseInt(req.query.limit) || 10;
 
   const animals = db.prepare(
-    'SELECT * FROM animals LIMIT ? OFFSET ?'
+    `SELECT a.*, p.name AS paddock_name
+     FROM animals a
+     LEFT JOIN paddocks p ON p.id = a.paddock_id
+     LIMIT ? OFFSET ?`
   ).all(limit, page * limit);
 
   const result = animals.map(animal => {
@@ -45,7 +48,12 @@ router.post('/', (req, res) => {
 });
 
 router.get('/:id', (req, res) => {
-  const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(req.params.id);
+  const animal = db.prepare(`
+    SELECT a.*, p.name AS paddock_name
+    FROM animals a
+    LEFT JOIN paddocks p ON p.id = a.paddock_id
+    WHERE a.id = ?
+  `).get(req.params.id);
   if (!animal) return res.status(404).json({ error: 'Animal not found' });
   res.json(animal);
 });
