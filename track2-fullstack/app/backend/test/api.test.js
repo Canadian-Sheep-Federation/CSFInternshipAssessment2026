@@ -298,3 +298,70 @@ test('POST /api/paddocks allows capacity of 0', async () => {
   assert.equal(body.name, 'Zero Paddock');
   assert.equal(body.capacity, 0);
 });
+
+test('POST /api/animals/:id/weights creates a weight record', async () => {
+  const { body: animals } = await get('/animals');
+  const animal = animals[0];
+  const { status, body } = await post(`/animals/${animal.id}/weights`, {
+    weight_kg: 50.5,
+    date: '2024-11-15',
+    notes: 'Healthy'
+  });
+  assert.equal(status, 201);
+  assert.equal(body.weight_kg, 50.5);
+  assert.equal(body.date, '2024-11-15');
+});
+
+test('POST /api/animals/:id/weights returns 422 for missing or invalid weight', async () => {
+  const { body: animals } = await get('/animals');
+  const animal = animals[0];
+  
+  let res = await post(`/animals/${animal.id}/weights`, { date: '2024-11-15' });
+  assert.equal(res.status, 422);
+  
+  res = await post(`/animals/${animal.id}/weights`, { weight_kg: -5, date: '2024-11-15' });
+  assert.equal(res.status, 422);
+
+  res = await post(`/animals/${animal.id}/weights`, { weight_kg: 0, date: '2024-11-15' });
+  assert.equal(res.status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 404 for unknown animal', async () => {
+  const { status } = await post('/animals/99999/weights', {
+    weight_kg: 50,
+    date: '2024-11-15'
+  });
+  assert.equal(status, 404);
+});
+
+test('GET /api/animals/:id/weights returns weights ordered by date descending', async () => {
+  const { body: animals } = await get('/animals');
+  const animal = animals[0];
+  
+  // Insert a couple of weights out of order chronologically
+  await post(`/animals/${animal.id}/weights`, { weight_kg: 40, date: '2024-01-01' });
+  await post(`/animals/${animal.id}/weights`, { weight_kg: 50, date: '2024-12-01' });
+  await post(`/animals/${animal.id}/weights`, { weight_kg: 45, date: '2024-06-01' });
+
+  const { status, body } = await get(`/animals/${animal.id}/weights`);
+  assert.equal(status, 200);
+  assert.equal(Array.isArray(body), true);
+  
+  // Find the weights we just inserted to check ordering
+  const w1 = body.find(w => w.date === '2024-12-01');
+  const w2 = body.find(w => w.date === '2024-06-01');
+  const w3 = body.find(w => w.date === '2024-01-01');
+  
+  assert.ok(w1);
+  assert.ok(w2);
+  assert.ok(w3);
+  
+  // Check index order to verify DESC sorting
+  assert.ok(body.indexOf(w1) < body.indexOf(w2));
+  assert.ok(body.indexOf(w2) < body.indexOf(w3));
+});
+
+test('GET /api/animals/:id/weights returns 404 for unknown animal', async () => {
+  const { status } = await get('/animals/99999/weights');
+  assert.equal(status, 404);
+});
