@@ -18,6 +18,25 @@
     <a href="animals.html" class="back-link">← Back to Animals</a>
     <div id="animal-detail"><p class="loading">Loading…</p></div>
 
+    <section id="weights-section" style="display:none">
+      <h3>Weight History</h3>
+      <p><strong>Latest Weight:</strong> <span id="latest-weight">-</span></p>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Weight</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+
+      <h4>Add Weight</h4>
+      <form id="weight-form">
+        <label>Weight kg <input type="number" name="weight_kg" step="0.1" min="0.1" required></label>
+        <label>Date <input type="date" name="date"></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Add Weight</button>
+      </form>
+    </section>
+
     <section id="health-section" style="display:none">
       <h3>Health Events</h3>
       <table>
@@ -65,7 +84,29 @@
       `;
 
       document.getElementById('health-section').style.display = 'block';
+      document.getElementById('weights-section').style.display = 'block';
+      await loadWeights();
       await loadEvents();
+    }
+
+    async function loadWeights() {
+      const weights = await api.get(`/animals/${animalId}/weights`);
+      const latestWeight = document.getElementById('latest-weight');
+      const tbody = document.getElementById('weights-body');
+
+      latestWeight.textContent = weights.length
+        ? `${weights[0].weight_kg} kg${weights[0].date ? ` on ${weights[0].date}` : ''}`
+        : 'No weights recorded yet.';
+
+      tbody.innerHTML = weights.length
+        ? weights.map(w => `
+            <tr>
+              <td>${w.date ?? '-'}</td>
+              <td>${w.weight_kg} kg</td>
+              <td>${w.notes ?? '-'}</td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="3" class="empty">No weights recorded.</td></tr>';
     }
 
     async function loadEvents() {
@@ -89,6 +130,14 @@
       await api.post(`/animals/${animalId}/health-events`, data);
       e.target.reset();
       await loadEvents();
+    });
+
+    document.getElementById('weight-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target));
+      await api.post(`/animals/${animalId}/weights`, data);
+      e.target.reset();
+      await loadWeights();
     });
 
     load();

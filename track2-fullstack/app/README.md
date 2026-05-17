@@ -11,7 +11,17 @@ A livestock record management application for tracking animals, paddock assignme
 ```bash
 cd backend
 npm install
+```
+
+Seed the local database:
+
+```bash
 node seed.js
+```
+
+Run the app:
+
+```bash
 npm start
 ```
 
@@ -62,3 +72,19 @@ app/
 | DELETE | /api/animals/:id | Delete an animal |
 | GET | /api/animals/:id/health-events | List health events |
 | POST | /api/animals/:id/health-events | Log a health event |
+| GET | /api/animals/:id/weights | List weight records |
+| POST | /api/animals/:id/weights | Add a weight record |
+
+### Weight tracking
+
+`GET /api/animals/:id/weights` returns all weight records for an animal ordered by date descending. If two records have the same date, the newest id comes first.
+
+Example `POST /api/animals/:id/weights` body:
+
+```json
+{
+  "weight_kg": 42.5,
+  "date": "2025-02-01",
+  "notes": "monthly weigh in"
+}
+```

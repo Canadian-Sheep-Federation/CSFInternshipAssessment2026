@@ -30,7 +30,7 @@ after(async () => {
 });
 
 function seedTestData() {
-  db.exec('DELETE FROM health_events; DELETE FROM animals; DELETE FROM paddocks;');
+  db.exec('DELETE FROM weights; DELETE FROM health_events; DELETE FROM animals; DELETE FROM paddocks;');
 
   const northId = db.prepare(
     'INSERT INTO paddocks (name, capacity, animal_count) VALUES (?, ?, 0)'
@@ -107,4 +107,64 @@ test('POST /api/animals/:id/health-events creates an event', async () => {
   assert.equal(status, 201);
   assert.equal(body.event_type, 'checkup');
   assert.equal(body.animal_id, id);
+});
+
+test('POST /api/animals/:id/weights creates a weight record', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/weights`, {
+    weight_kg: 42.5,
+    date: '2025-02-01',
+    notes: 'monthly weigh in',
+  });
+
+  assert.equal(status, 201);
+  assert.equal(body.animal_id, id);
+  assert.equal(body.weight_kg, 42.5);
+  assert.equal(body.date, '2025-02-01');
+  assert.equal(body.notes, 'monthly weigh in');
+});
+
+test('POST /api/animals/:id/weights returns 422 if weight_kg is missing', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status } = await post(`/animals/${id}/weights`, {
+    date: '2025-02-01',
+  });
+
+  assert.equal(status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 422 if weight_kg is zero or negative', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+
+  const zero = await post(`/animals/${id}/weights`, { weight_kg: 0 });
+  assert.equal(zero.status, 422);
+
+  const negative = await post(`/animals/${id}/weights`, { weight_kg: -1 });
+  assert.equal(negative.status, 422);
+});
+
+test('POST /api/animals/:id/weights returns 404 if animal does not exist', async () => {
+  const { status } = await post('/animals/999999/weights', {
+    weight_kg: 40,
+    date: '2025-02-01',
+  });
+
+  assert.equal(status, 404);
+});
+
+test('GET /api/animals/:id/weights returns weights in newest order', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+
+  await post(`/animals/${id}/weights`, { weight_kg: 40, date: '2025-03-01' });
+  await post(`/animals/${id}/weights`, { weight_kg: 41, date: '2025-04-01' });
+  await post(`/animals/${id}/weights`, { weight_kg: 42, date: '2025-04-01' });
+
+  const { status, body } = await get(`/animals/${id}/weights`);
+  assert.equal(status, 200);
+  assert.ok(body.length >= 3);
+  assert.deepEqual(body.slice(0, 3).map(weight => weight.weight_kg), [42, 41, 40]);
 });
