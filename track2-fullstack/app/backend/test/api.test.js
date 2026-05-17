@@ -258,3 +258,30 @@ test('POST /api/animals/:id/health-events returns 400 for invalid date format', 
   assert.equal(status, 400);
   assert.equal(body.error, 'Invalid date format (YYYY-MM-DD expected)');
 });
+
+test('DELETE /api/animals/:id deletes the animal and updates paddock count', async () => {
+  // First, create a new animal in South Paddock to delete
+  const { body: paddocks } = await get('/paddocks');
+  const south = paddocks.find(p => p.name === 'South Paddock');
+  const southCountBefore = south.animal_count;
+
+  const { status: postStatus, body: newAnimal } = await post('/animals', {
+    name: 'To Be Deleted',
+    tag_number: 'TAG-DEL',
+    paddock_id: south.id
+  });
+  assert.equal(postStatus, 201);
+
+  // Now delete it
+  const { status: delStatus } = await del(`/animals/${newAnimal.id}`);
+  assert.equal(delStatus, 200);
+
+  // Verify it's gone
+  const { status: getStatus } = await get(`/animals/${newAnimal.id}`);
+  assert.equal(getStatus, 404);
+
+  // Verify paddock count went back down (incremented by POST, decremented by DELETE, should equal southCountBefore)
+  const { body: updatedPaddocks } = await get('/paddocks');
+  const southAfter = updatedPaddocks.find(p => p.name === 'South Paddock');
+  assert.equal(southAfter.animal_count, southCountBefore, 'paddock count should be decremented after deletion');
+});
