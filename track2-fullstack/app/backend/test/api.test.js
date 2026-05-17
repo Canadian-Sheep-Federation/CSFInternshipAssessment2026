@@ -164,3 +164,49 @@ test('GET /api/animals returns paddock_name instead of raw paddock_id', async ()
   assert.ok('paddock_name' in bella, 'paddock_name field should be present');
   assert.equal(bella.paddock_name, 'South Paddock', 'paddock_name should match the current paddock name (moved in previous test)');
 });
+
+async function del(path) {
+  const res = await fetch(baseUrl + path, { method: 'DELETE' });
+  return { status: res.status, body: await res.json() };
+}
+
+test('POST /api/paddocks returns 400 for missing name or capacity', async () => {
+  const { status, body } = await post('/paddocks', { name: 'New Paddock' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'name and capacity are required');
+});
+
+test('GET /api/paddocks/:id returns 404 for unknown id', async () => {
+  const { status } = await get('/paddocks/999999');
+  assert.equal(status, 404);
+});
+
+test('POST /api/animals returns 400 for missing name or tag_number', async () => {
+  const { status, body } = await post('/animals', { name: 'Bob' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'name and tag_number are required');
+});
+
+test('DELETE /api/animals/:id returns 404 for unknown id', async () => {
+  const { status, body } = await del('/animals/999999');
+  assert.equal(status, 404);
+  assert.equal(body.error, 'Animal not found');
+});
+
+test('GET /api/animals/:id/health-events returns 404 for unknown id', async () => {
+  const { status } = await get('/animals/999999/health-events');
+  assert.equal(status, 404);
+});
+
+test('POST /api/animals/:id/health-events returns 404 for unknown id', async () => {
+  const { status } = await post('/animals/999999/health-events', { event_type: 'checkup', date: '2024-01-01' });
+  assert.equal(status, 404);
+});
+
+test('POST /api/animals/:id/health-events returns 400 for missing event_type or date', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/health-events`, { event_type: 'checkup' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'event_type and date are required');
+});
