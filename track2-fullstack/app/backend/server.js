@@ -28,5 +28,5 @@ if (require.main === module) {
   start();
 }
 
+app.start = start;
 module.exports = app;
-module.exports.start = start;
