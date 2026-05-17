@@ -85,10 +85,16 @@
 
     document.getElementById('event-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const data = Object.fromEntries(new FormData(e.target));
-      await api.post(`/animals/${animalId}/health-events`, data);
-      e.target.reset();
-      await loadEvents();
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(e.target));
+        await api.post(`/animals/${animalId}/health-events`, data);
+        e.target.reset();
+        await loadEvents();
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     load();
