@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Animal — FarmTracker</title>
   <link rel="stylesheet" href="styles.css">
 </head>
+
 <body>
   <header>
     <h1>FarmTracker</h1>
@@ -16,13 +18,20 @@
   </header>
   <main>
     <a href="animals.html" class="back-link">← Back to Animals</a>
-    <div id="animal-detail"><p class="loading">Loading…</p></div>
+    <div id="animal-detail">
+      <p class="loading">Loading…</p>
+    </div>
 
     <section id="health-section" style="display:none">
       <h3>Health Events</h3>
       <table>
         <thead>
-          <tr><th>Date</th><th>Type</th><th>Vet</th><th>Notes</th></tr>
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Vet</th>
+            <th>Notes</th>
+          </tr>
         </thead>
         <tbody id="events-body"></tbody>
       </table>
@@ -43,6 +52,25 @@
         <button type="submit">Log Event</button>
       </form>
     </section>
+
+    <section id="weight-section" style="display:none">
+      <h3>Weight History</h3>
+      <p id="latest-weight" style="font-weight: bold; margin-bottom: 1rem; color: #2E7D32;"></p>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Weight (kg)</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="weights-body"></tbody>
+      </table>
+
+      <h4>Log Weight</h4>
+      <form id="weight-form">
+        <label>Weight (kg) <input type="number" step="0.1" name="weight_kg" required min="0.1"></label>
+        <label>Date <input type="date" name="date" required></label>
+        <label>Notes <input type="text" name="notes" placeholder="Optional"></label>
+        <button type="submit">Log Weight</button>
+      </form>
+    </section>
   </main>
   <script src="app.js"></script>
   <script>
@@ -50,22 +78,29 @@
     const animalId = params.get('id');
 
     async function load() {
+      if (!animalId) {
+        document.getElementById('animal-detail').innerHTML = '<p class="error">No animal ID provided.</p>';
+        return;
+      }
+
       const animal = await api.get(`/animals/${animalId}`);
 
       document.title = `${animal.name} — FarmTracker`;
       document.getElementById('animal-detail').innerHTML = `
         <div class="animal-header">
-          <h2>${animal.name}<span class="tag">${animal.tag_number}</span></h2>
+          <h2>${esc(animal.name)}<span class="tag">${esc(animal.tag_number)}</span></h2>
         </div>
         <dl>
-          <dt>Breed</dt>       <dd>${animal.breed ?? '—'}</dd>
-          <dt>Date of Birth</dt><dd>${animal.date_of_birth ?? '—'}</dd>
-          <dt>Paddock</dt>     <dd>${animal.paddock_id ?? 'Unassigned'}</dd>
+          <dt>Breed</dt>       <dd>${esc(animal.breed ?? '—')}</dd>
+          <dt>Date of Birth</dt><dd>${esc(animal.date_of_birth ?? '—')}</dd>
+          <dt>Paddock</dt>     <dd>${esc(animal.paddock_name ?? 'Unassigned')}</dd>
         </dl>
       `;
 
       document.getElementById('health-section').style.display = 'block';
+      document.getElementById('weight-section').style.display = 'block';
       await loadEvents();
+      await loadWeights();
     }
 
     async function loadEvents() {
@@ -74,10 +109,10 @@
       tbody.innerHTML = events.length
         ? events.map(e => `
             <tr>
-              <td>${e.date}</td>
-              <td>${e.event_type}</td>
-              <td>${e.vet_name ?? '—'}</td>
-              <td>${e.notes ?? '—'}</td>
+              <td>${esc(e.date)}</td>
+              <td>${esc(e.event_type)}</td>
+              <td>${esc(e.vet_name ?? '—')}</td>
+              <td>${esc(e.notes ?? '—')}</td>
             </tr>
           `).join('')
         : '<tr><td colspan="4" class="empty">No events recorded.</td></tr>';
@@ -85,13 +120,58 @@
 
     document.getElementById('event-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const data = Object.fromEntries(new FormData(e.target));
-      await api.post(`/animals/${animalId}/health-events`, data);
-      e.target.reset();
-      await loadEvents();
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(e.target));
+        await api.post(`/animals/${animalId}/health-events`, data);
+        e.target.reset();
+        await loadEvents();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    async function loadWeights() {
+      const weights = await api.get(`/animals/${animalId}/weights`);
+      const tbody = document.getElementById('weights-body');
+      
+      if (weights.length > 0) {
+        const latest = weights[0];
+        document.getElementById('latest-weight').innerHTML = `Latest: ${esc(latest.weight_kg)} kg on ${esc(latest.date)}`;
+        document.getElementById('latest-weight').style.display = 'block';
+      } else {
+        document.getElementById('latest-weight').style.display = 'none';
+      }
+
+      tbody.innerHTML = weights.length
+        ? weights.map(w => `
+            <tr>
+              <td>${esc(w.date)}</td>
+              <td>${esc(w.weight_kg)}</td>
+              <td>${esc(w.notes ?? '—')}</td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="3" class="empty">No weights recorded.</td></tr>';
+    }
+
+    document.getElementById('weight-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(e.target));
+        data.weight_kg = parseFloat(data.weight_kg);
+        await api.post(`/animals/${animalId}/weights`, data);
+        e.target.reset();
+        await loadWeights();
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     load();
   </script>
 </body>
+
 </html>

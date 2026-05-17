@@ -9,8 +9,11 @@ router.get('/', (req, res) => {
 
 router.post('/', (req, res) => {
   const { name, capacity } = req.body;
-  if (!name || !capacity) {
+  if (!name || capacity === undefined || capacity === null) {
     return res.status(400).json({ error: 'name and capacity are required' });
+  }
+  if (typeof capacity !== 'number' || capacity < 0) {
+    return res.status(400).json({ error: 'capacity must be a non-negative number' });
   }
   const result = db.prepare(
     'INSERT INTO paddocks (name, capacity) VALUES (?, ?)'
