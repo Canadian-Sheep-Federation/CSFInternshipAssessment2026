@@ -38,6 +38,22 @@
       <span id="page-info">Page 1</span>
       <button id="next-btn" onclick="changePage(1)">Next</button>
     </div>
+
+    <section class="add-form-section">
+      <h3>Add New Animal</h3>
+      <form id="add-animal-form" class="inline-form">
+        <label>Name <input type="text" name="name" required></label>
+        <label>Tag # <input type="text" name="tag_number" pattern="[A-Za-z0-9\-]+" title="Alphanumeric and dashes only" required></label>
+        <label>Breed <input type="text" name="breed" placeholder="Optional"></label>
+        <label>DOB <input type="date" name="date_of_birth"></label>
+        <label>Paddock 
+          <select name="paddock_id" id="paddock-select">
+            <option value="">Unassigned</option>
+          </select>
+        </label>
+        <button type="submit">Add Animal</button>
+      </form>
+    </section>
   </main>
   <script src="app.js"></script>
   <script>
@@ -80,6 +96,48 @@
       loadAnimals();
     }
 
+    async function loadPaddocks() {
+      const paddocks = await api.get('/paddocks');
+      const select = document.getElementById('paddock-select');
+      const options = paddocks.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      select.innerHTML = '<option value="">Unassigned</option>' + options;
+    }
+
+    document.getElementById('add-animal-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData);
+        
+        // Remove empty strings so the backend defaults them to null
+        Object.keys(data).forEach(k => {
+          if (data[k] === '') delete data[k];
+        });
+        
+        let existingId = null;
+        try {
+          const existing = await api.get(`/animals/by-tag/${encodeURIComponent(data.tag_number)}`);
+          existingId = existing.id;
+        } catch (err) {
+          // 404 means it doesn't exist, which is expected for new animals
+        }
+
+        if (existingId) {
+          await api.put(`/animals/${existingId}`, data);
+        } else {
+          await api.post('/animals', data);
+        }
+        
+        e.target.reset();
+        await loadAnimals();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadPaddocks();
     loadAnimals();
   </script>
 </body>

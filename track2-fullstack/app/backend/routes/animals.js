@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { db } = require('../db');
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const TAG_REGEX = /^[A-Z0-9\-]+$/i;
+
 router.get('/', (req, res) => {
   const page = parseInt(req.query.page) || 0;
   const limit = parseInt(req.query.limit) || 10;
@@ -33,6 +36,13 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'name and tag_number are required' });
   }
 
+  if (!TAG_REGEX.test(tag_number)) {
+    return res.status(400).json({ error: 'Invalid tag_number format' });
+  }
+  if (date_of_birth && !DATE_REGEX.test(date_of_birth)) {
+    return res.status(400).json({ error: 'Invalid date_of_birth format (YYYY-MM-DD expected)' });
+  }
+
   if (paddock_id) {
     db.prepare(
       'UPDATE paddocks SET animal_count = animal_count + 1 WHERE id = ?'
@@ -45,6 +55,17 @@ router.post('/', (req, res) => {
 
   const animal = db.prepare('SELECT * FROM animals WHERE id = ?').get(result.lastInsertRowid);
   res.status(201).json(animal);
+});
+
+router.get('/by-tag/:tag_number', (req, res) => {
+  const animal = db.prepare(`
+    SELECT a.*, p.name AS paddock_name
+    FROM animals a
+    LEFT JOIN paddocks p ON p.id = a.paddock_id
+    WHERE a.tag_number = ?
+  `).get(req.params.tag_number);
+  if (!animal) return res.status(404).json({ error: 'Animal not found' });
+  res.json(animal);
 });
 
 router.get('/:id', (req, res) => {
@@ -69,6 +90,13 @@ router.put('/:id', (req, res) => {
     date_of_birth: req.body.date_of_birth ?? animal.date_of_birth,
     paddock_id:    'paddock_id' in req.body ? req.body.paddock_id : animal.paddock_id,
   };
+
+  if (!TAG_REGEX.test(updates.tag_number)) {
+    return res.status(400).json({ error: 'Invalid tag_number format' });
+  }
+  if (updates.date_of_birth && !DATE_REGEX.test(updates.date_of_birth)) {
+    return res.status(400).json({ error: 'Invalid date_of_birth format (YYYY-MM-DD expected)' });
+  }
 
   if (updates.paddock_id !== animal.paddock_id) {
     if (animal.paddock_id) {
@@ -124,6 +152,10 @@ router.post('/:id/health-events', (req, res) => {
   const { event_type, notes, date, vet_name } = req.body;
   if (!event_type || !date) {
     return res.status(400).json({ error: 'event_type and date are required' });
+  }
+
+  if (!DATE_REGEX.test(date)) {
+    return res.status(400).json({ error: 'Invalid date format (YYYY-MM-DD expected)' });
   }
 
   const result = db.prepare(
