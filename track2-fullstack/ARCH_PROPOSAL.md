@@ -41,6 +41,11 @@ app/backend/
 3. **Controllers**: Create `animalController.js` and `paddockController.js`. These functions receive `(req, res, next)`, extract parameters from the request, pass them to the Service layer, and return the appropriate HTTP status code (`200 OK`, `400 Bad Request`) based on the Service's result or thrown errors.
 4. **Routes**: The existing files in `routes/` will become extremely thin, simply mapping an endpoint like `router.post('/', animalController.createAnimal)`.
 
+### Handling Database Transactions
+Because complex business operations (like moving an animal between paddocks) involve multiple database writes, the Service layer must manage **Transaction Boundaries** to maintain data integrity.
+- **Methodology**: The Service initiates a database transaction (e.g., `BEGIN TRANSACTION`). It then executes the required Repository methods. If all succeed, the Service issues a `COMMIT`. If any repository method throws an error, the Service catches it, issues a `ROLLBACK`, and propagates the error to the Controller.
+- **Repository Modification**: To support this, Repository methods may need to accept an optional transaction context/connection object so they execute within the boundaries defined by the Service.
+
 ---
 
 ## 3. Impact on Testing
