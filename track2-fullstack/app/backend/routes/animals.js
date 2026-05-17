@@ -191,4 +191,26 @@ router.post('/:id/health-events', (req, res) => {
   res.status(201).json(event);
 });
 
+router.get('/:id/weights', (req, res) => {
+  if (!isValidId(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid ID' });
+  }
+
+  const animal = db.prepare(
+    'SELECT * FROM animals WHERE id = ?'
+  ).get(req.params.id);
+
+  if (!animal) {
+    return res.status(404).json({ error: 'Animal not found' });
+  }
+
+  const weights = db.prepare(
+    `SELECT * FROM weights
+     WHERE animal_id = ?
+     ORDER BY date DESC`
+  ).all(req.params.id);
+
+  res.json(weights);
+});
+
 module.exports = router;
