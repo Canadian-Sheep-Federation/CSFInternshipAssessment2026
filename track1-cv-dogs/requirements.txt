@@ -1,0 +1,9 @@
+TO SUCCESSFULLY RUN THIS PROJECT YOU WILL NEED:
+
+torch
+torchvision
+transformers
+Pillow
+scikit-learn
+matplotlib
+numpy
