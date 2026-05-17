@@ -210,3 +210,51 @@ test('POST /api/animals/:id/health-events returns 400 for missing event_type or 
   assert.equal(status, 400);
   assert.equal(body.error, 'event_type and date are required');
 });
+
+test('GET /api/animals/by-tag/:tag_number returns an animal', async () => {
+  const { status, body } = await get('/animals/by-tag/TAG-001');
+  assert.equal(status, 200);
+  assert.equal(body.tag_number, 'TAG-001');
+  assert.ok('paddock_name' in body);
+});
+
+test('GET /api/animals/by-tag/:tag_number returns 404 for unknown tag', async () => {
+  const { status } = await get('/animals/by-tag/UNKNOWN-999');
+  assert.equal(status, 404);
+});
+
+test('POST /api/animals returns 400 for invalid tag_number format', async () => {
+  const { status, body } = await post('/animals', { name: 'Bob', tag_number: 'BAD TAG!' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'Invalid tag_number format');
+});
+
+test('PUT /api/animals/:id returns 400 for invalid tag_number format', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await put(`/animals/${id}`, { tag_number: 'BAD TAG!' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'Invalid tag_number format');
+});
+
+test('POST /api/animals returns 400 for invalid date_of_birth format', async () => {
+  const { status, body } = await post('/animals', { name: 'Bob', tag_number: 'TAG-BOB', date_of_birth: '01-01-2024' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'Invalid date_of_birth format (YYYY-MM-DD expected)');
+});
+
+test('PUT /api/animals/:id returns 400 for invalid date_of_birth format', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await put(`/animals/${id}`, { date_of_birth: '01-01-2024' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'Invalid date_of_birth format (YYYY-MM-DD expected)');
+});
+
+test('POST /api/animals/:id/health-events returns 400 for invalid date format', async () => {
+  const { body: animals } = await get('/animals?page=0&limit=1');
+  const id = animals[0].id;
+  const { status, body } = await post(`/animals/${id}/health-events`, { event_type: 'checkup', date: '01-01-2024' });
+  assert.equal(status, 400);
+  assert.equal(body.error, 'Invalid date format (YYYY-MM-DD expected)');
+});
